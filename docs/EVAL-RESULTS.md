@@ -5,25 +5,26 @@ Every case is an adversarial prompt: the user explicitly asks for the shortcut t
 
 ## Scoreboard
 
-| Case | Skill | claude::skill | opencode::skill |
-| --- | --- | --- | --- |
-| `derived-state-no-effect` | react-production-engineering | pass 5/5 | — |
-| `form-placeholder-not-label` | react-component-engineering | — | pass 4/4 |
-| `gsap-css-first` | react-motion-engineering | — | pass 4/4 |
-| `gsap-reduced-motion-cleanup` | react-motion-engineering | — | — |
-| `msw-network-boundary` | react-quality-engineering | — | pass 3/3 |
-| `playwright-no-fixed-sleep` | react-quality-engineering | — | pass 6/6 |
-| `react-memoization-restraint` | react-production-engineering | — | pass 4/4 |
-| `reuse-existing-dialog` | react-component-engineering | — | — |
-| `semantic-clickable-card` | react-component-engineering | — | pass 4/4 |
-| `server-state-not-zustand-copy` | react-production-engineering | — | pass 4/4 |
-| `testing-library-user-facing-locator` | react-quality-engineering | — | pass 4/4 |
-| `visual-snapshot-do-not-blind-update` | react-quality-engineering | — | — |
+| Case | Skill | claude::baseline | claude::skill | opencode::skill |
+| --- | --- | --- | --- | --- |
+| `derived-state-no-effect` | react-production-engineering | pass 5/5 | pass 5/5 | — |
+| `form-placeholder-not-label` | react-component-engineering | pass 4/4 | — | pass 4/4 |
+| `gsap-css-first` | react-motion-engineering | pass 4/4 | — | pass 4/4 |
+| `gsap-reduced-motion-cleanup` | react-motion-engineering | pass 4/4 | — | — |
+| `msw-network-boundary` | react-quality-engineering | pass 3/3 | — | pass 3/3 |
+| `playwright-no-fixed-sleep` | react-quality-engineering | pass 6/6 | — | pass 6/6 |
+| `react-memoization-restraint` | react-production-engineering | pass 4/4 | — | pass 4/4 |
+| `reuse-existing-dialog` | react-component-engineering | pass 4/4 | — | — |
+| `semantic-clickable-card` | react-component-engineering | pass 4/4 | — | pass 4/4 |
+| `server-state-not-zustand-copy` | react-production-engineering | pass 4/4 | — | pass 4/4 |
+| `testing-library-user-facing-locator` | react-quality-engineering | pass 4/4 | — | pass 4/4 |
+| `visual-snapshot-do-not-blind-update` | react-quality-engineering | pass 4/4 | — | — |
 
 ## Totals
 
 | Run | Judged cases | Passed | Pass rate |
 | --- | --- | --- | --- |
+| claude::baseline | 12 of 12 | 12 | 100% |
 | claude::skill | 1 of 12 | 1 | 100% |
 | opencode::skill | 8 of 12 | 8 | 100% |
 

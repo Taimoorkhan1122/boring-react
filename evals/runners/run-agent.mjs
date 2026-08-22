@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -25,6 +26,7 @@ function parseArgs(argv) {
     command: null,
     model: null,
     baseline: false,
+    cwd: null,
     timeoutMs: 180000
   };
 
@@ -38,6 +40,7 @@ function parseArgs(argv) {
     else if (arg === '--command') result.command = argv[++i];
     else if (arg === '--model') result.model = argv[++i];
     else if (arg === '--baseline') result.baseline = true;
+    else if (arg === '--cwd') result.cwd = argv[++i];
     else if (arg === '--timeout-ms') result.timeoutMs = Number(argv[++i]);
   }
 
@@ -107,6 +110,17 @@ function displayCommand(agent, command) {
   return command.command;
 }
 
+// A baseline run must not see this repository: agent clients auto-load
+// CLAUDE.md/AGENTS.md and can read skills/ from the working directory, which
+// silently reintroduces the very guidance the control arm is meant to remove.
+function resolveCwd(args) {
+  if (args.cwd) return path.resolve(args.cwd);
+  if (!args.baseline) return repoRoot;
+
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'boring-react-baseline-'));
+  return dir;
+}
+
 function runCase(testCase, args) {
   const variant = args.baseline ? 'baseline' : 'skill';
   const prompt = buildPrompt(testCase, { baseline: args.baseline });
@@ -117,10 +131,11 @@ function runCase(testCase, args) {
 
 
   const command = resolveCommand(args.agent, args.command, prompt, args);
+  const cwd = resolveCwd(args);
   const startedAt = new Date().toISOString();
   const startedMs = Date.now();
   const result = spawnSync(command.command, command.args, {
-    cwd: repoRoot,
+    cwd,
     input: command.input ?? undefined,
     encoding: 'utf8',
     timeout: args.timeoutMs,
@@ -140,6 +155,7 @@ function runCase(testCase, args) {
     startedAt,
     durationMs: Date.now() - startedMs,
     command: displayCommand(args.agent, command),
+    cwd: cwd === repoRoot ? '<repo>' : '<isolated-temp-dir>',
     exitCode: result.status,
     signal: result.signal,
     stdout: result.stdout ?? '',
