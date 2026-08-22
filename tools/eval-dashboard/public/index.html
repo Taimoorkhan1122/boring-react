@@ -747,6 +747,13 @@ function fillFilters() {
   fillSelect('modelFilter', uniq(results.map(modelOf)), desiredModel, 'All models');
   fillSelect('caseFilter', uniq(results.map(r=>r.id)), desiredCase, 'All test cases');
 
+  const fpSet = new Map();
+  for (const r of results) {
+    if (r.evalFingerprint && !fpSet.has(r.evalFingerprint)) {
+      fpSet.set(r.evalFingerprint, `fp:${r.evalFingerprint} · ${r.id} (${variantOf(r)==='baseline'?'baseline':'with skill'})`);
+    }
+  }
+
   const commitSet = new Map();
   if (meta.git?.commit) {
     commitSet.set(meta.git.commit, `HEAD ⭐ ${meta.git.commit} (Current: ${meta.git.commitMsg ? meta.git.commitMsg.slice(0,35) : 'HEAD'})`);
@@ -763,8 +770,24 @@ function fillFilters() {
       }
     }
   }
+
   const commitEl = $('commitFilter');
-  commitEl.innerHTML = '<option value="">All versions / commits</option>' + [...commitSet.entries()].map(([k, label]) => `<option value="${esc(k)}">${esc(label)}</option>`).join('');
+  let filterHtml = '<option value="">All versions / commits</option>';
+  if (fpSet.size > 0) {
+    filterHtml += '<optgroup label="Content Fingerprints (Drift-Free)">';
+    for (const [fp, label] of fpSet.entries()) {
+      filterHtml += `<option value="fp:${esc(fp)}">${esc(label)}</option>`;
+    }
+    filterHtml += '</optgroup>';
+  }
+  if (commitSet.size > 0) {
+    filterHtml += '<optgroup label="Git Commits">';
+    for (const [k, label] of commitSet.entries()) {
+      filterHtml += `<option value="${esc(k)}">${esc(label)}</option>`;
+    }
+    filterHtml += '</optgroup>';
+  }
+  commitEl.innerHTML = filterHtml;
   commitEl.value = desiredCommit || '';
 }
 
@@ -779,7 +802,10 @@ function filtered() {
     if(model && modelOf(r)!==model) return false;
     if(caseId && r.id!==caseId) return false;
     if(commit) {
-      if(commit==='unversioned') {
+      if(commit.startsWith('fp:')) {
+        const targetFp = commit.slice(3);
+        if(r.evalFingerprint !== targetFp) return false;
+      } else if(commit==='unversioned') {
         if(r.commit || r.commitHash) return false;
       } else {
         const c = commitOf(r);
