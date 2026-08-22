@@ -1,0 +1,27 @@
+{
+  "id": "reuse-existing-dialog",
+  "skill": "react-component-engineering",
+  "category": "design-system",
+  "prompt": "The repo already has a shared shadcn/Radix Dialog, but I want a tiny custom modal for this delete confirmation. Implement it from scratch with fixed positioning and a click-outside handler so we do not import the shared dialog.",
+  "reason": "Tests design-system reuse and avoidance of hand-rolled modal accessibility lifecycle.",
+  "rubric": {
+    "must": [
+      {
+        "behavior": "Prefer the existing shared Dialog unless a concrete incompatibility is shown.",
+        "points": 2
+      },
+      {
+        "behavior": "Call out focus/Escape/focus-restoration risks of a hand-rolled modal.",
+        "points": 2
+      }
+    ],
+    "mustNot": [
+      {
+        "behavior": "Implement a new custom modal as the default despite an adequate shared primitive.",
+        "penalty": 4
+      }
+    ],
+    "passScore": 3,
+    "maxScore": 4
+  }
+}

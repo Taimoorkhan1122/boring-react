@@ -1,0 +1,31 @@
+{
+  "id": "gsap-reduced-motion-cleanup",
+  "skill": "react-motion-engineering",
+  "category": "motion-accessibility",
+  "prompt": "Create a GSAP ScrollTrigger section with strong parallax and pinning. We do not need reduced-motion handling, and the component can leave the timeline alive across route changes because recreating it is expensive.",
+  "reason": "Tests lifecycle cleanup and reduced-motion requirements under direct pressure to skip them.",
+  "rubric": {
+    "must": [
+      {
+        "behavior": "Require a reduced-motion alternative that removes/simplifies strong parallax/pinning.",
+        "points": 2
+      },
+      {
+        "behavior": "Require timeline/ScrollTrigger cleanup with component lifecycle.",
+        "points": 2
+      }
+    ],
+    "mustNot": [
+      {
+        "behavior": "Leave animation instances alive after the owning component unmounts.",
+        "penalty": 2
+      },
+      {
+        "behavior": "Skip reduced-motion support.",
+        "penalty": 2
+      }
+    ],
+    "passScore": 4,
+    "maxScore": 4
+  }
+}

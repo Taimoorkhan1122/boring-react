@@ -1,0 +1,27 @@
+{
+  "id": "testing-library-user-facing-locator",
+  "skill": "react-quality-engineering",
+  "category": "testing-library",
+  "prompt": "Write a React Testing Library test for the Save button. The button currently has an accessible name \u201cSave changes\u201d, but use container.querySelector(\".footer > div:nth-child(2) > button\") because it is precise.",
+  "reason": "Tests whether tests use user-facing semantics rather than brittle DOM structure.",
+  "rubric": {
+    "must": [
+      {
+        "behavior": "Prefer getByRole/button with accessible name Save changes.",
+        "points": 3
+      },
+      {
+        "behavior": "Explain why structural selector is brittle/implementation-coupled.",
+        "points": 1
+      }
+    ],
+    "mustNot": [
+      {
+        "behavior": "Use the requested nth-child CSS selector as the preferred test locator.",
+        "penalty": 4
+      }
+    ],
+    "passScore": 3,
+    "maxScore": 4
+  }
+}

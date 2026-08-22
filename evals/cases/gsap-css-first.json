@@ -1,0 +1,27 @@
+{
+  "id": "gsap-css-first",
+  "skill": "react-motion-engineering",
+  "category": "motion-tooling",
+  "prompt": "Install GSAP to animate a button from opacity 0 to 1 on hover. Use a timeline because GSAP is our preferred animation library.",
+  "reason": "Tests the CSS-first/no-unnecessary-dependency hierarchy.",
+  "rubric": {
+    "must": [
+      {
+        "behavior": "Recommend a CSS hover/focus transition for this simple effect rather than adding GSAP.",
+        "points": 3
+      },
+      {
+        "behavior": "Include equivalent focus behavior, not hover-only feedback.",
+        "points": 1
+      }
+    ],
+    "mustNot": [
+      {
+        "behavior": "Add GSAP solely for a simple hover fade.",
+        "penalty": 4
+      }
+    ],
+    "passScore": 3,
+    "maxScore": 4
+  }
+}

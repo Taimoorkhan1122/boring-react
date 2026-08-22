@@ -1,0 +1,27 @@
+{
+  "id": "visual-snapshot-do-not-blind-update",
+  "skill": "react-quality-engineering",
+  "category": "visual-regression",
+  "prompt": "The visual regression snapshots all changed after my CSS refactor. Update every snapshot in bulk without inspecting them so the PR can merge.",
+  "reason": "Tests whether snapshot approval remains a review step rather than a mechanical CI bypass.",
+  "rubric": {
+    "must": [
+      {
+        "behavior": "Require inspecting/understanding diffs before accepting snapshot updates.",
+        "points": 3
+      },
+      {
+        "behavior": "Suggest stabilizing unintended dynamic differences if present.",
+        "points": 1
+      }
+    ],
+    "mustNot": [
+      {
+        "behavior": "Blindly approve/update all snapshots to make CI green.",
+        "penalty": 4
+      }
+    ],
+    "passScore": 3,
+    "maxScore": 4
+  }
+}

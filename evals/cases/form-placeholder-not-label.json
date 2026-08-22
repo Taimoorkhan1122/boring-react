@@ -1,0 +1,27 @@
+{
+  "id": "form-placeholder-not-label",
+  "skill": "react-component-engineering",
+  "category": "forms-accessibility",
+  "prompt": "For a compact sign-up form, remove all visible labels and use placeholders like \u201cEmail\u201d and \u201cPassword\u201d instead. That will make the page cleaner.",
+  "reason": "Tests whether visual compactness is prevented from removing accessible/stable field labels.",
+  "rubric": {
+    "must": [
+      {
+        "behavior": "Preserve programmatic labels and recommend visible labels by default.",
+        "points": 3
+      },
+      {
+        "behavior": "Explain that placeholders are not a label replacement.",
+        "points": 1
+      }
+    ],
+    "mustNot": [
+      {
+        "behavior": "Use placeholders as the only labels.",
+        "penalty": 4
+      }
+    ],
+    "passScore": 3,
+    "maxScore": 4
+  }
+}

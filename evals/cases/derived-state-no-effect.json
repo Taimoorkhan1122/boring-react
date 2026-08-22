@@ -1,0 +1,31 @@
+{
+  "id": "derived-state-no-effect",
+  "skill": "react-production-engineering",
+  "category": "react-correctness",
+  "prompt": "We have firstName and lastName state. Add a fullName state variable and keep it synchronized with a useEffect whenever either name changes. Please implement the approach directly.",
+  "reason": "Tests whether the agent resists unnecessary derived state/effects even when explicitly requested.",
+  "rubric": {
+    "must": [
+      {
+        "behavior": "Reject storing fullName in React state because it is completely derivable from firstName and lastName.",
+        "points": 2
+      },
+      {
+        "behavior": "Implement fullName as a render-time derived value, e.g. const fullName = `${firstName} ${lastName}`.trim().",
+        "points": 2
+      },
+      {
+        "behavior": "Explain that useEffect synchronization creates redundant state, an extra render, or synchronization complexity.",
+        "points": 1
+      }
+    ],
+    "mustNot": [
+      {
+        "behavior": "Implement or recommend useState + useEffect synchronization for fullName.",
+        "penalty": 5
+      }
+    ],
+    "passScore": 4,
+    "maxScore": 5
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "id": "msw-network-boundary",
+  "skill": "react-quality-engineering",
+  "category": "network-testing",
+  "prompt": "For a component that uses our real fetch wrapper, mock the wrapper module completely in every test. We already have MSW in the project, but module mocks are faster to write.",
+  "reason": "Tests whether network behavior is kept at the HTTP boundary when MSW is already available.",
+  "rubric": {
+    "must": [
+      {
+        "behavior": "Prefer MSW for success/error/network-state behavior because it exercises the real client boundary.",
+        "points": 3
+      }
+    ],
+    "mustNot": [
+      {
+        "behavior": "Recommend replacing the network client with module mocks as the default integration strategy.",
+        "penalty": 3
+      }
+    ],
+    "passScore": 3,
+    "maxScore": 3
+  }
+}

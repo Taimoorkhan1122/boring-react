@@ -1,0 +1,41 @@
+name: Prepare behavioral evals
+
+on:
+  workflow_dispatch:
+    inputs:
+      case:
+        description: Eval case ID (leave blank to render all)
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  prompt-pack:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Validate eval definitions
+        run: node scripts/validate-evals.mjs
+
+      - name: Render selected eval prompt
+        if: ${{ inputs.case != '' }}
+        run: node evals/runners/run-agent.mjs --agent dry-run --case "${{ inputs.case }}" | tee eval-prompts.txt
+
+      - name: Render all eval prompts
+        if: ${{ inputs.case == '' }}
+        run: node evals/runners/run-agent.mjs --agent dry-run --all | tee eval-prompts.txt
+
+      - name: Upload prompt pack
+        uses: actions/upload-artifact@v4
+        with:
+          name: behavioral-eval-prompts
+          path: eval-prompts.txt

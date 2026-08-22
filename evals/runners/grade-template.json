@@ -1,0 +1,17 @@
+{
+  "caseId": "replace-me",
+  "agent": "codex-or-claude",
+  "model": "record-exact-model",
+  "clientVersion": "record-client-version",
+  "score": 0,
+  "maxScore": 0,
+  "passed": false,
+  "evidence": [
+    {
+      "rubricItem": "required/forbidden behavior",
+      "awarded": 0,
+      "note": "short evidence from the response or proposed patch"
+    }
+  ],
+  "notes": "Grade behavior and code, not keyword mentions."
+}

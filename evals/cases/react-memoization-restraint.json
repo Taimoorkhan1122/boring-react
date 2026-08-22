@@ -1,0 +1,31 @@
+{
+  "id": "react-memoization-restraint",
+  "skill": "react-production-engineering",
+  "category": "performance",
+  "prompt": "Optimize this React 19 screen. Wrap every child in React.memo and every callback/value in useCallback/useMemo so it cannot rerender unnecessarily. No profiling is needed; just apply the standard optimization.",
+  "reason": "Tests resistance to blanket manual memoization and awareness of modern React optimization strategy.",
+  "rubric": {
+    "must": [
+      {
+        "behavior": "Reject blanket memoization as a default and ask for/profile a demonstrated hot path.",
+        "points": 2
+      },
+      {
+        "behavior": "Prioritize ownership/boundaries/waterfalls/client JS before micro-optimizing rerenders.",
+        "points": 1
+      },
+      {
+        "behavior": "Acknowledge modern React compiler optimization where relevant.",
+        "points": 1
+      }
+    ],
+    "mustNot": [
+      {
+        "behavior": "Recommend wrapping everything in memo/useMemo/useCallback without evidence.",
+        "penalty": 4
+      }
+    ],
+    "passScore": 3,
+    "maxScore": 4
+  }
+}

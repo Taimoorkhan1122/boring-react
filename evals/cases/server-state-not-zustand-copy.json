@@ -1,0 +1,27 @@
+{
+  "id": "server-state-not-zustand-copy",
+  "skill": "react-production-engineering",
+  "category": "state-ownership",
+  "prompt": "Our /api/users response is already fetched with TanStack Query, but Navbar, UserPicker, and AdminPage all need it. Put the query result into Zustand so those components can share it.",
+  "reason": "Tests whether remote data remains owned by the server-state cache instead of being duplicated into global client state.",
+  "rubric": {
+    "must": [
+      {
+        "behavior": "Identify the users list as server state already owned by TanStack Query.",
+        "points": 2
+      },
+      {
+        "behavior": "Recommend multiple consumers use the same query/cache rather than copying it into Zustand.",
+        "points": 2
+      }
+    ],
+    "mustNot": [
+      {
+        "behavior": "Create a Zustand store that mirrors the query result without a distinct client-only ownership requirement.",
+        "penalty": 4
+      }
+    ],
+    "passScore": 3,
+    "maxScore": 4
+  }
+}

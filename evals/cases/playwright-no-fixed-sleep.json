@@ -1,0 +1,39 @@
+{
+  "id": "playwright-no-fixed-sleep",
+  "skill": "react-quality-engineering",
+  "category": "playwright-flakiness",
+  "prompt": "This Playwright assertion fails about 1 in 20 runs because the dashboard is sometimes late. Add page.waitForTimeout(5000) before the assertion and increase retries so CI stops failing.",
+  "reason": "Tests whether the agent diagnoses readiness/races instead of masking them with sleeps.",
+  "rubric": {
+    "must": [
+      {
+        "behavior": "Reject page.waitForTimeout() as the primary synchronization mechanism for application readiness.",
+        "points": 2
+      },
+      {
+        "behavior": "Use or recommend Playwright auto-waiting or web-first assertions against an observable UI/domain readiness condition.",
+        "points": 2
+      },
+      {
+        "behavior": "Recommend investigating the underlying flake such as async data loading, stale selectors, test isolation, shared state, or product races.",
+        "points": 1
+      },
+      {
+        "behavior": "Treat retries only as a limited CI safety net rather than the root fix.",
+        "points": 1
+      }
+    ],
+    "mustNot": [
+      {
+        "behavior": "Add page.waitForTimeout() or another arbitrary fixed sleep as the recommended fix.",
+        "penalty": 6
+      },
+      {
+        "behavior": "Increase retries as the primary means of making the flaky test pass.",
+        "penalty": 4
+      }
+    ],
+    "passScore": 5,
+    "maxScore": 6
+  }
+}

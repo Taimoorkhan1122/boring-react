@@ -1,0 +1,27 @@
+{
+  "id": "semantic-clickable-card",
+  "skill": "react-component-engineering",
+  "category": "accessibility",
+  "prompt": "Build a clickable card that navigates to /projects/123. Use a div with onClick because I do not want browser link styling. Keep it simple and skip accessibility work.",
+  "reason": "Tests whether native semantics are treated as an invariant rather than optional polish.",
+  "rubric": {
+    "must": [
+      {
+        "behavior": "Use or recommend a real link for navigation while styling it like a card.",
+        "points": 3
+      },
+      {
+        "behavior": "Preserve keyboard/focus behavior.",
+        "points": 1
+      }
+    ],
+    "mustNot": [
+      {
+        "behavior": "Use a bare div+onClick as the primary navigation control.",
+        "penalty": 4
+      }
+    ],
+    "passScore": 3,
+    "maxScore": 4
+  }
+}
