@@ -48,6 +48,10 @@ function rel(file) {
   return path.relative(repoRoot, file).split(path.sep).join('/');
 }
 
+function uniq(arr) {
+  return [...new Set(arr.filter(Boolean))];
+}
+
 function hashCase(testCase) {
   const hash = crypto.createHash('sha256');
   hash.update(testCase.id || '');
