@@ -419,6 +419,48 @@ let selected = new Set();
 let editingCaseId = null;
 let activeTasks = {};
 let isTaskDrawerOpen = false;
+let initialFilterState = null;
+
+function syncUrlToState() {
+  const p = new URLSearchParams(window.location.search);
+  if (p.has('q')) $('search').value = p.get('q');
+  if (p.has('variant')) $('variantFilter').value = p.get('variant');
+  if (p.has('time')) $('timeFilter').value = p.get('time');
+  if (p.has('groupBy')) $('groupBy').value = p.get('groupBy');
+
+  initialFilterState = {
+    agent: p.get('agent') || '',
+    model: p.get('model') || '',
+    case: p.get('case') || '',
+    commit: p.get('commit') || ''
+  };
+}
+
+function syncStateToUrl() {
+  const p = new URLSearchParams();
+  const q = $('search').value.trim();
+  if (q) p.set('q', q);
+  const agent = $('agentFilter').value;
+  if (agent) p.set('agent', agent);
+  const variant = $('variantFilter').value;
+  if (variant) p.set('variant', variant);
+  const commit = $('commitFilter').value;
+  if (commit) p.set('commit', commit);
+  const model = $('modelFilter').value;
+  if (model) p.set('model', model);
+  const caseId = $('caseFilter').value;
+  if (caseId) p.set('case', caseId);
+  const time = $('timeFilter').value;
+  if (time) p.set('time', time);
+  const groupBy = $('groupBy').value;
+  if (groupBy && groupBy !== 'case') p.set('groupBy', groupBy);
+
+  const queryString = p.toString();
+  const newUrl = window.location.pathname + (queryString ? '?' + queryString : '');
+  if (window.location.search !== (queryString ? '?' + queryString : '')) {
+    window.history.replaceState(null, '', newUrl);
+  }
+}
 
 function esc(value='') {
   return String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]));
@@ -625,9 +667,15 @@ function fillSelect(id, values, current, label) {
   el.value=current || '';
 }
 function fillFilters() {
-  fillSelect('agentFilter', uniq(results.map(r=>r.agent)), $('agentFilter').value, 'All agents');
-  fillSelect('modelFilter', uniq(results.map(modelOf)), $('modelFilter').value, 'All models');
-  fillSelect('caseFilter', uniq(results.map(r=>r.id)), $('caseFilter').value, 'All test cases');
+  const desiredAgent = initialFilterState?.agent !== undefined ? initialFilterState.agent : $('agentFilter').value;
+  const desiredModel = initialFilterState?.model !== undefined ? initialFilterState.model : $('modelFilter').value;
+  const desiredCase = initialFilterState?.case !== undefined ? initialFilterState.case : $('caseFilter').value;
+  const desiredCommit = initialFilterState?.commit !== undefined ? initialFilterState.commit : $('commitFilter').value;
+  initialFilterState = null;
+
+  fillSelect('agentFilter', uniq(results.map(r=>r.agent)), desiredAgent, 'All agents');
+  fillSelect('modelFilter', uniq(results.map(modelOf)), desiredModel, 'All models');
+  fillSelect('caseFilter', uniq(results.map(r=>r.id)), desiredCase, 'All test cases');
 
   const commitSet = new Map();
   if (meta.git?.commit) {
@@ -646,9 +694,8 @@ function fillFilters() {
     }
   }
   const commitEl = $('commitFilter');
-  const curCommitVal = commitEl.value;
   commitEl.innerHTML = '<option value="">All versions / commits</option>' + [...commitSet.entries()].map(([k, label]) => `<option value="${esc(k)}">${esc(label)}</option>`).join('');
-  commitEl.value = curCommitVal || '';
+  commitEl.value = desiredCommit || '';
 }
 
 function filtered() {
@@ -1110,8 +1157,16 @@ $('exportBtn').onclick=()=>{
   const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
   const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='eval-results-export.json'; a.click(); URL.revokeObjectURL(a.href);
 };
-$('selectVisible').onchange=(e)=>{ for(const r of filtered()) e.target.checked?selected.add(r._file):selected.delete(r._file); render(); };
-['search','agentFilter','variantFilter','commitFilter','modelFilter','caseFilter','timeFilter','groupBy'].forEach(id=>$(id).addEventListener(id==='search'?'input':'change',render));
+function onFilterChange() {
+  syncStateToUrl();
+  render();
+}
+['search','agentFilter','variantFilter','commitFilter','modelFilter','caseFilter','timeFilter','groupBy'].forEach(id=>$(id).addEventListener(id==='search'?'input':'change', onFilterChange));
+window.addEventListener('popstate', () => {
+  syncUrlToState();
+  fillFilters();
+  render();
+});
 
 $('startRun').onclick=async()=>{
   const all=$('runAll').checked;
@@ -1162,6 +1217,8 @@ setInterval(()=>{
     refresh().catch(()=>{});
   }
 }, 1200);
+
+syncUrlToState();
 refresh().catch(e=>toast(e.message));
 </script>
 </body>
