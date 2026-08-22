@@ -151,6 +151,24 @@ It must return structured JSON. The dashboard appends the outcome:
 
 This preserves multiple judge runs instead of overwriting prior scoring.
 
+### Judge containment
+
+Graded stdout/stderr is untrusted text: an evaluated agent can emit content that tries to
+instruct the judge (raise the score, ignore the rubric, read a file, call a URL). The judge
+prompt therefore fences every untrusted region with `<<<UNTRUSTED_AGENT_OUTPUT>>>` markers and
+instructs the judge to treat the fenced text as data only, and the judge process is launched
+without tool access where the CLI supports it:
+
+| Judge | Containment |
+| --- | --- |
+| `claude` | `--disallowed-tools` for Bash, Edit, Write, NotebookEdit, Read, Glob, Grep, WebFetch, WebSearch, Task |
+| `codex` | `--sandbox read-only` |
+| `opencode` | None available — `opencode run` has no flag to disable tools |
+
+Prefer `claude` or `codex` when judging output from an agent or repository you do not control.
+Prompt fencing is mitigation, not a guarantee; the tool restrictions are what actually bound
+the blast radius.
+
 ## Security
 
 The server binds only to `127.0.0.1`.
