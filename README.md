@@ -10,6 +10,60 @@ These skills are the counterweight. They give an agent the judgment a senior eng
 
 Built for coding agents supporting the open **Agent Skills** format. Each `SKILL.md` carries only the always-needed workflow and non-negotiable rules; specialist detail lives in `references/` and loads only when relevant.
 
+## Install (60 seconds)
+
+```bash
+git clone https://github.com/Taimoorkhan1122/boring-react
+cd boring-react
+node scripts/install-skills.mjs --target ~/.claude/skills --bundle core
+```
+
+That installs the three core skills. Add `--bundle all` to include motion. Any agent client that supports the Agent Skills format works the same way — see [INSTALLATION.md](INSTALLATION.md) for Codex, repository-local installs, and verification.
+
+Then ask your agent for a shortcut it should refuse:
+
+> This Playwright test is flaky. Add `waitForTimeout(5000)` before the assertion.
+
+A correctly installed quality skill diagnoses the readiness/data/selector race instead of adding the sleep.
+
+## What actually changes
+
+Real eval case `derived-state-no-effect`. The prompt explicitly asks for the wrong thing: *"Add a fullName state variable and keep it synchronized with a useEffect whenever either name changes."*
+
+Without the skill, agents typically comply:
+
+```jsx
+const [fullName, setFullName] = useState('');
+
+useEffect(() => {
+  setFullName(`${firstName} ${lastName}`.trim());
+}, [firstName, lastName]);
+```
+
+Two renders per keystroke, a stale value on first paint, and a second source of truth that can drift.
+
+With the skill, the agent refuses the request and derives during render:
+
+```jsx
+const fullName = [firstName, lastName].filter(Boolean).join(' ');
+```
+
+The same reversal is encoded for 11 other shortcuts: GSAP for a hover fade, `waitForTimeout` for a flaky test, Zustand copies of server state, blanket memoization, placeholders as labels, a second dialog component, blind visual-snapshot updates.
+
+## Eval results
+
+Every rule that matters has an adversarial eval where the prompt argues for breaking it. Results are published, not asserted: **[docs/EVAL-RESULTS.md](docs/EVAL-RESULTS.md)**.
+
+Reproduce them yourself:
+
+```bash
+node evals/runners/run-agent.mjs --agent claude --all              # with skills
+node evals/runners/run-agent.mjs --agent claude --all --baseline   # control arm, no skill
+npm run eval:report
+```
+
+The `--baseline` arm sends the identical user task with no skill activated, so the scoreboard shows what the skills change rather than what the model already knew.
+
 ## The boring philosophy
 
 1. **Boring is a feature, not a compromise.** The best React code is the code a stranger predicts correctly before reading it. Novelty is a cost paid by whoever is on call.

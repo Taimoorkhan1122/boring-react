@@ -43,6 +43,22 @@ Run one case through Codex (requires an authenticated `codex` CLI):
 node evals/runners/run-agent.mjs --agent codex --case playwright-no-fixed-sleep
 ```
 
+Run the control arm for the same case with no skill activated:
+
+```bash
+node evals/runners/run-agent.mjs --agent claude --case playwright-no-fixed-sleep --baseline
+```
+
+Baseline runs are written to `.eval-results/<agent>-baseline/` and tagged `"variant": "baseline"`, so a skill run is never confused with its control.
+
+Publish the scoreboard from judged runs:
+
+```bash
+npm run eval:report
+```
+
+This regenerates `docs/EVAL-RESULTS.md` with one row per case and one column per `agent::variant`, keeping the most recent judged run for each. Cases with no judged run render as `—` rather than as failures.
+
 Live client commands are intentionally simple and may need adjustment for future CLI versions. Use `--command` to override the executable/arguments template without changing the eval definitions.
 
 ## What the runner measures

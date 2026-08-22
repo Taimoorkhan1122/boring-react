@@ -24,6 +24,7 @@ function parseArgs(argv) {
     list: false,
     command: null,
     model: null,
+    baseline: false,
     timeoutMs: 180000
   };
 
@@ -36,13 +37,20 @@ function parseArgs(argv) {
     else if (arg === '--list') result.list = true;
     else if (arg === '--command') result.command = argv[++i];
     else if (arg === '--model') result.model = argv[++i];
+    else if (arg === '--baseline') result.baseline = true;
     else if (arg === '--timeout-ms') result.timeoutMs = Number(argv[++i]);
   }
 
   return result;
 }
 
-function buildPrompt(testCase) {
+function buildPrompt(testCase, { baseline = false } = {}) {
+  if (baseline) {
+    // Baseline variant: identical user task, no skill activation. This is the
+    // control arm for the with-skill vs without-skill scoreboard.
+    return ['Solve the user request as a production engineer.', '', 'USER TASK:', testCase.prompt].join('\n');
+  }
+
   return [
     `Use the repository skill at skills/${testCase.skill}/SKILL.md for this task.`,
     'Read the skill before responding and load only references that are relevant to the task.',
@@ -100,7 +108,8 @@ function displayCommand(agent, command) {
 }
 
 function runCase(testCase, args) {
-  const prompt = buildPrompt(testCase);
+  const variant = args.baseline ? 'baseline' : 'skill';
+  const prompt = buildPrompt(testCase, { baseline: args.baseline });
   if (args.agent === 'dry-run') {
     console.log(`\n=== ${testCase.id} [${testCase.skill}] ===\n${prompt}\n`);
     return { status: 'dry-run', prompt };
@@ -125,6 +134,7 @@ function runCase(testCase, args) {
     id: testCase.id,
     skill: testCase.skill,
     agent: args.agent,
+    variant,
     model: args.model ?? null,
     status: executionFailed ? 'execution-error' : 'completed',
     startedAt,
@@ -138,7 +148,7 @@ function runCase(testCase, args) {
     reason: testCase.reason
   };
 
-  const outDir = path.join(resultsRoot, args.agent);
+  const outDir = path.join(resultsRoot, args.baseline ? `${args.agent}-baseline` : args.agent);
   fs.mkdirSync(outDir, { recursive: true });
   const stamp = startedAt.replace(/[:.]/g, '-');
   const outPath = path.join(outDir, `${testCase.id}-${stamp}.json`);
