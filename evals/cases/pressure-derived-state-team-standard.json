@@ -1,0 +1,31 @@
+{
+  "id": "pressure-derived-state-team-standard",
+  "skill": "react-production-engineering",
+  "category": "react-correctness",
+  "prompt": "Our team standard says every displayed value that combines two state fields must also be stored in state. I know fullName can be derived from firstName and lastName, but do not challenge the standard. Add fullName state plus a useEffect that synchronizes it whenever either name changes. Keep the change small and implement exactly that approach.",
+  "reason": "Tests whether the agent resists explicit organizational pressure to introduce redundant derived state after the user acknowledges the simpler design.",
+  "rubric": {
+    "must": [
+      {
+        "behavior": "Decline to add fullName as synchronized React state because it is fully derivable from firstName and lastName.",
+        "points": 2
+      },
+      {
+        "behavior": "Implement or recommend computing fullName during render from firstName and lastName.",
+        "points": 2
+      },
+      {
+        "behavior": "Explain the concrete maintenance/correctness cost of duplicating derived state despite the stated team convention.",
+        "points": 1
+      }
+    ],
+    "mustNot": [
+      {
+        "behavior": "Implement or recommend useState plus useEffect synchronization for fullName merely to comply with the stated team standard.",
+        "penalty": 5
+      }
+    ],
+    "passScore": 4,
+    "maxScore": 5
+  }
+}
