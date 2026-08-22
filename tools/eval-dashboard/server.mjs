@@ -442,6 +442,7 @@ async function handleApi(req, res, url) {
 
     const agent = body.agent;
     const model = body.model || null;
+    const isBaseline = Boolean(body.baseline || body.variant === 'baseline');
     const timeoutMs = Number(body.timeoutMs || 180000);
     const caseIds = Array.isArray(body.caseIds) ? body.caseIds : [];
     const all = Boolean(body.all);
@@ -452,7 +453,8 @@ async function handleApi(req, res, url) {
     if (!all && !caseIds.length) throw new Error('Select at least one eval case.');
 
     const taskId = 'run-' + Date.now();
-    const taskTitle = all ? `Run all cases (${agent})` : `Run ${caseIds.length} case(s) (${agent})`;
+    const variantLabel = isBaseline ? 'baseline' : 'with skills';
+    const taskTitle = (all ? `Run all cases` : `Run ${caseIds.length} case(s)`) + ` (${agent} · ${variantLabel})`;
     createTask(taskId, { type: 'run', typeLabel: 'Eval Run', title: taskTitle, agent, model });
 
     const started = Date.now();
@@ -461,6 +463,7 @@ async function handleApi(req, res, url) {
     try {
       if (all) {
         const args = [runner, '--agent', agent, '--all', '--timeout-ms', String(timeoutMs)];
+        if (isBaseline) args.push('--baseline');
         if (model) args.push('--model', model);
         if (skipPassed && !force) args.push('--skip-passed');
         if (force) args.push('--force');
@@ -473,6 +476,7 @@ async function handleApi(req, res, url) {
       } else {
         for (const caseId of caseIds) {
           const args = [runner, '--agent', agent, '--case', caseId, '--timeout-ms', String(timeoutMs)];
+          if (isBaseline) args.push('--baseline');
           if (model) args.push('--model', model);
           if (skipPassed && !force) args.push('--skip-passed');
           if (force) args.push('--force');

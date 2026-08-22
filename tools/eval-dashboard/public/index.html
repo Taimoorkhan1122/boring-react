@@ -146,6 +146,9 @@ dialog::backdrop{background:rgba(0,0,0,.68)}
 .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--s3);align-items:end}
 .grid3 label{display:flex;flex-direction:column;gap:6px;font-size:12px;color:var(--muted)}
 .grid3 label input,.grid3 label select{color:var(--text)}
+.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:var(--s3);align-items:end}
+.grid4 label{display:flex;flex-direction:column;gap:6px;font-size:12px;color:var(--muted)}
+.grid4 label input,.grid4 label select{color:var(--text)}
 .section{margin:var(--s5) 0 0}
 .section:first-child{margin-top:0}
 .section h3{margin:0 0 var(--s2);font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
@@ -195,6 +198,7 @@ textarea.code{min-height:420px;font-family:ui-monospace,SFMono-Regular,Menlo,mon
   .statstrip .stat{flex-direction:row-reverse;gap:6px;justify-content:flex-end}
   .grid2{grid-template-columns:1fr}
   .grid3{grid-template-columns:1fr}
+  .grid4{grid-template-columns:1fr 1fr}
 }
 
 /* Narrow: each result becomes a stacked record. No horizontal scrolling. */
@@ -208,6 +212,7 @@ textarea.code{min-height:420px;font-family:ui-monospace,SFMono-Regular,Menlo,mon
   .view{grid-column:1;justify-self:stretch}
   .view select{width:100%}
   .selectionbar{flex-direction:column;align-items:stretch;gap:var(--s2)}
+  .grid4{grid-template-columns:1fr}
   .tally{justify-content:flex-start}
   .resultsheet{border:0;background:transparent;border-radius:0}
   table,tbody,tr,td{display:block;width:100%}
@@ -366,8 +371,9 @@ textarea.code{min-height:420px;font-family:ui-monospace,SFMono-Regular,Menlo,mon
 <dialog id="runDialog">
   <div class="modal-head"><strong>Run evaluations</strong><button onclick="runDialog.close()">Close</button></div>
   <div class="modal-body">
-    <div class="grid3">
+    <div class="grid4">
       <label>Agent<select id="runAgent"><option>claude</option><option>codex</option><option>opencode</option><option>agy</option><option>antigravity</option></select></label>
+      <label>Variant<select id="runVariant"><option value="with-skill">With skills</option><option value="baseline">Baseline (no skills)</option></select></label>
       <label>Model (optional)<input id="runModel" placeholder="provider/model or CLI model id"></label>
       <label>Timeout per eval (ms)<input id="runTimeout" type="number" value="180000"></label>
     </div>
@@ -1088,7 +1094,7 @@ window.openDetail=(encoded)=>{
       ${activeJudge ? `<button class="primary" disabled style="opacity:0.75;cursor:wait;background:#2d436b;color:#d5e4ff">⚖️ Judging in progress…</button>`
         : (activeRetry ? `<button class="primary" disabled style="opacity:0.75;cursor:wait">⏳ Retry in progress…</button>`
         : `<button class="primary" onclick="retryAndReplace('${encodeURIComponent(r._file)}')">Retry & replace this result</button>`)}
-      <button onclick="rerun('${encodeURIComponent(r.id)}','${encodeURIComponent(r.agent)}','${encodeURIComponent(r.model||'')}')">Rerun dialog</button>
+      <button onclick="rerun('${encodeURIComponent(r.id)}','${encodeURIComponent(r.agent)}','${encodeURIComponent(r.model||'')}','${encodeURIComponent(variantOf(r))}')">Rerun dialog</button>
       ${caseDef?`<button onclick="editCase('${encodeURIComponent(r.id)}')">Edit eval case</button>`:''}
       <button onclick="editResultMeta('${encodeURIComponent(r._file)}')">Edit notes/tags/model</button>
       <button class="danger" onclick="deleteResult('${encodeURIComponent(r._file)}')">Delete</button>
@@ -1144,8 +1150,12 @@ window.deleteResult=async(encoded)=>{
   }catch(e){toast(e.message)}
 };
 
-window.rerun=(caseId,agent,model)=>{
-  runDialog.showModal(); $('runAgent').value=decodeURIComponent(agent); $('runModel').value=decodeURIComponent(model);
+window.rerun=(caseId,agent,model,variant='with-skill')=>{
+  renderRunCases();
+  runDialog.showModal();
+  $('runAgent').value=decodeURIComponent(agent);
+  $('runModel').value=decodeURIComponent(model);
+  $('runVariant').value=variant==='baseline' ? 'baseline' : 'with-skill';
   $('runAll').checked=false;
   document.querySelectorAll('[data-run-case]').forEach(x=>x.checked=x.value===decodeURIComponent(caseId));
 };
@@ -1213,6 +1223,8 @@ $('runBtn').onclick=()=>{
     });
     const agents = uniq(selectedRecords.map(r => r.agent).filter(Boolean));
     if(agents.length === 1) $('runAgent').value = agents[0];
+    const variants = uniq(selectedRecords.map(r => variantOf(r)).filter(Boolean));
+    if(variants.length === 1) $('runVariant').value = variants[0];
     const models = uniq(selectedRecords.map(r => r.model).filter(Boolean));
     if(models.length === 1) $('runModel').value = models[0];
   } else {
@@ -1220,6 +1232,8 @@ $('runBtn').onclick=()=>{
     document.querySelectorAll('[data-run-case]').forEach(x => {
       x.checked = false;
     });
+    const curVariantFilter = $('variantFilter').value;
+    if (curVariantFilter) $('runVariant').value = curVariantFilter;
   }
   runDialog.showModal();
 };
@@ -1254,13 +1268,15 @@ window.addEventListener('popstate', () => {
 $('startRun').onclick=async()=>{
   const all=$('runAll').checked;
   const skipPassed=$('runSkipPassed').checked;
+  const variant=$('runVariant').value;
+  const baseline=variant==='baseline';
   const caseIds=[...document.querySelectorAll('[data-run-case]:checked')].map(x=>x.value);
   $('runOutput').textContent='Running…';
   try{
     openTaskDrawer();
     setTimeout(refresh, 200);
     const out=await api('/api/run',{method:'POST',body:JSON.stringify({
-      agent:$('runAgent').value,model:$('runModel').value||null,timeoutMs:Number($('runTimeout').value),all,caseIds,skipPassed
+      agent:$('runAgent').value,variant,baseline,model:$('runModel').value||null,timeoutMs:Number($('runTimeout').value),all,caseIds,skipPassed
     })});
     $('runOutput').textContent=JSON.stringify(out,null,2); await refresh();
   }catch(e){$('runOutput').textContent=e.stack||e.message}
