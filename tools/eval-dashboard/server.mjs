@@ -54,31 +54,37 @@ function uniq(arr) {
 }
 
 function getSystemConcurrencyLimit(requested = 'auto') {
+  const cpus = os.cpus()?.length || 2;
+  const freeMemMb = os.freemem() / (1024 * 1024);
+  // Budget approx 768MB free RAM per worker process
+  const memLimit = Math.max(1, Math.floor(freeMemMb / 768));
+  const cpuLimit = Math.max(1, Math.floor(cpus / 2));
+  const sysAvailable = Math.max(1, Math.min(cpuLimit, memLimit));
+
   if (requested === 'auto' || requested === undefined || requested === null || requested === '') {
-    const cpus = os.cpus()?.length || 2;
-    const freeMemMb = os.freemem() / (1024 * 1024);
-    // Budget approx 1024MB free memory per active worker process
-    const memLimit = Math.max(1, Math.floor(freeMemMb / 1024));
-    const cpuLimit = Math.max(1, Math.floor(cpus / 2));
-    return Math.max(1, Math.min(4, Math.min(cpuLimit, memLimit)));
+    return Math.max(1, Math.min(4, sysAvailable));
   }
-  const n = Number(requested);
-  if (!Number.isFinite(n) || n < 1) return 1;
-  return Math.min(n, 16);
+  const maxRequested = Number(requested);
+  if (!Number.isFinite(maxRequested) || maxRequested < 1) return 1;
+  // User selection is an upper ceiling: min(requested, available capacity), with floor of 1
+  return Math.max(1, Math.min(maxRequested, sysAvailable));
 }
 
-async function asyncPool(limit, array, iteratorFn) {
+async function asyncPool(maxLimit, array, iteratorFn) {
   const ret = [];
   const executing = new Set();
   for (const item of array) {
+    // Dynamically evaluate available concurrency ceiling before launching next item
+    const currentLimit = getSystemConcurrencyLimit(maxLimit);
+    while (executing.size >= currentLimit && executing.size > 0) {
+      await Promise.race(executing);
+    }
+
     const p = Promise.resolve().then(() => iteratorFn(item));
     ret.push(p);
     executing.add(p);
     const clean = () => executing.delete(p);
     p.then(clean, clean);
-    if (executing.size >= limit) {
-      await Promise.race(executing);
-    }
   }
   return Promise.all(ret);
 }
