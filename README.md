@@ -183,6 +183,14 @@ The package synthesizes durable patterns from the Agent Skills open specificatio
 
 See [`docs/SOURCES.md`](docs/SOURCES.md) for source links and the adaptation policy.
 
+## Releases
+
+Conventional commits in, changelog out. [release-please](https://github.com/googleapis/release-please-action)
+watches `main`, keeps a release pull request current with the version bump and the
+`CHANGELOG.md` entry, and cuts the tag and GitHub Release when that pull request merges.
+`npm run hooks:install` adds the matching local `commit-msg` check. See
+[`CONTRIBUTING.md`](CONTRIBUTING.md#commit-messages).
+
 ## Name
 
 The repository is `boring-react`. The skills keep literal names (`react-production-engineering` and friends) because agents match on those strings — a clever skill name is a skill that never triggers. Boring applies to the skills too.

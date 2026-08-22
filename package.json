@@ -11,11 +11,12 @@
     "validate": "node scripts/validate-skills.mjs && node scripts/validate-evals.mjs",
     "test": "node --test tests/*.test.mjs",
     "check": "npm run validate && npm test",
+    "hooks:install": "git config core.hooksPath .githooks && echo \"Installed .githooks (bypass a commit with --no-verify)\"",
     "detect": "node scripts/detect-project.mjs .",
     "quality": "node scripts/quality-gate.mjs .",
     "eval:list": "node evals/runners/run-agent.mjs --list",
     "eval:dry": "node evals/runners/run-agent.mjs --agent dry-run --all",
-     "eval:dashboard": "node tools/eval-dashboard/server.mjs"
+    "eval:dashboard": "node tools/eval-dashboard/server.mjs"
   },
   "keywords": [
     "boring-react",

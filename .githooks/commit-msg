@@ -1,0 +1,36 @@
+#!/bin/sh
+# Rejects commit subjects that release-please cannot file into a changelog section.
+# Install with: npm run hooks:install
+# Bypass a single commit with: git commit --no-verify
+
+subject=$(head -n 1 "$1")
+
+case "$subject" in
+  'Merge '*|'Revert "'*|fixup!*|squash!*|'#'*) exit 0 ;;
+esac
+
+pattern='^(feat|fix|perf|refactor|revert|docs|test|build|ci|chore)(\([a-z0-9._/-]+\))?!?: .+'
+
+if printf '%s' "$subject" | grep -Eq "$pattern"; then
+  if [ "${#subject}" -gt 72 ]; then
+    echo "commit-msg: subject is ${#subject} characters; keep it at 72 or fewer." >&2
+    exit 1
+  fi
+  exit 0
+fi
+
+cat >&2 <<'MSG'
+commit-msg: subject must follow Conventional Commits.
+
+  <type>[optional scope][!]: <description>
+
+  types: feat fix perf refactor revert docs test build ci chore
+  examples:
+    feat(skills): add react-motion-engineering reference
+    fix(eval-dashboard): reject cross-origin API requests
+    docs!: drop the legacy installation path
+
+Subjects become CHANGELOG.md entries, so an unparseable one loses the change.
+Bypass with --no-verify when you really mean it.
+MSG
+exit 1
