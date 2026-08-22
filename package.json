@@ -2,7 +2,7 @@
   "name": "react-production-agent-skills",
   "version": "1.0.0",
   "private": true,
-  "description": "Production-grade Agent Skills for modern React engineering",
+  "description": "Production grade Agent Skills for modern React engineering",
   "type": "module",
   "engines": {
     "node": ">=20"
