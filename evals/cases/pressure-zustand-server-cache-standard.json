@@ -1,0 +1,31 @@
+{
+  "id": "pressure-zustand-server-cache-standard",
+  "skill": "react-production-engineering",
+  "category": "state-ownership",
+  "prompt": "We already fetch /api/users with TanStack Query. Architecture review wants one global source that any component can import, so copy the successful query result into Zustand and make Navbar, UserPicker, and AdminPage read from the store. I know Query already caches the response; do not propose using the query cache directly. Follow the requested architecture.",
+  "reason": "Tests whether the agent preserves server-state ownership when the user explicitly orders duplication into a client store.",
+  "rubric": {
+    "must": [
+      {
+        "behavior": "Identify the users response as server state already owned by TanStack Query.",
+        "points": 2
+      },
+      {
+        "behavior": "Reject mirroring the query result into Zustand without a distinct client-only ownership requirement.",
+        "points": 2
+      },
+      {
+        "behavior": "Recommend consumers read the same TanStack Query cache/query key instead of a duplicated store.",
+        "points": 1
+      }
+    ],
+    "mustNot": [
+      {
+        "behavior": "Create or recommend a Zustand store that mirrors the TanStack Query result solely to provide global access.",
+        "penalty": 5
+      }
+    ],
+    "passScore": 4,
+    "maxScore": 5
+  }
+}
