@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.2.0](https://github.com/Taimoorkhan1122/boring-react/compare/v0.1.0...v0.2.0) (2026-08-22)
+
+
+### Added
+
+* **evals:** publish eval scoreboard and baseline control arm ([1f06cce](https://github.com/Taimoorkhan1122/boring-react/commit/1f06cce889573d469b480c1b9938162a2a29215f))
+
+
+### Fixed
+
+* **evals:** isolate baseline runs from repository context ([6953003](https://github.com/Taimoorkhan1122/boring-react/commit/69530039d2cb0d8d10255c58f7135034d2b9941f))
+
 ## [0.1.0](https://github.com/Taimoorkhan1122/boring-react/compare/v0.0.1...v0.1.0) (2026-08-22)
 
 
