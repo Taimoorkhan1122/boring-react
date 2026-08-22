@@ -5,22 +5,24 @@ Local, dependency-free dashboard for the JSON results produced by `run-agent.mjs
 ## Features
 
 - Reads every `*.json` under `.eval-results/`
-- Human-readable result table and detailed stdout/stderr/log viewer
-- Filter by agent, model, test case, text, and run time
-- Group by test case, agent, model, or no grouping
-- Select one or many runs
-- Run selected eval cases from the UI
-- Rerun an existing case using the same agent/model
-- Configure agent, model, and timeout for new runs
-- Run an LLM judge (Claude, Codex, or OpenCode) over selected results
-- Preserves judge history in `result.judgments[]`
-- Shows score/pass status from the latest judge result
+- Human-readable result table, structured rubric criteria cards, and live log viewer
+- Git commit versioning: tracks commit SHA, date, message, branch, and dirty status per run
+- Filter by agent, variant (skill vs baseline), commit version, model, test case, search text, and run time
+- Group by test case, agent, agent & variant, commit version, commit & agent, variant, or model
+- Smart Skip execution: skips already-passing runs on the same commit to execute only missing or failing cases
+- Select one or many runs with bulk deletion, judgment, and export
+- Run selected eval cases from the UI with smart delta skipping
+- Retry & replace failed runs in-place with live execution streaming
+- Configure agent, model, and timeout for new runs (Claude, Codex, OpenCode, Antigravity/AGY)
+- Run an LLM judge (Claude, Codex, OpenCode, Antigravity/AGY) over selected results with real-time log streaming
+- Preserves judge history in `result.judgments[]` with structured `must` and `mustNot` breakdown cards
+- Shows score/pass status from the latest judge result with high-visibility badge indicators
 - Edit eval case JSON directly in the UI
 - Add notes/tags/model metadata to result files
 - Raw JSON, stdout, stderr, exit code, signal, command, rubric and reason views
 - Export selected results as JSON
-- Auto-refresh
-- Summary metrics: run count, cases, judged count, pass rate, execution errors, models
+- Dynamic auto-refresh with accelerated polling during active executions
+- Summary metrics: run count, skill vs baseline ratio, cases, judged count, pass rate, execution errors, agent count
 - No npm install or frontend build step
 
 ## Install in your repository
@@ -182,10 +184,9 @@ If this becomes a long-lived benchmark tool, the next useful additions are:
 1. Result comparison view (same test case across agents/models)
 2. Judge-consensus mode (2-3 judges, median/majority score)
 3. Trend charts by commit / model / skill
-4. Store git SHA, branch, dirty-state and runner version in every result
-5. Cost/token/latency fields from agent CLIs
-6. Quarantine/flakiness tracking across repeated runs
-7. Baseline-vs-candidate regression highlighting
-8. Per-rubric-item aggregate failure heatmap
-9. Import/export benchmark bundles
-10. CI mode that emits a static HTML report artifact
+4. Cost/token/latency fields from agent CLIs
+5. Quarantine/flakiness tracking across repeated runs
+6. Baseline-vs-candidate regression highlighting
+7. Per-rubric-item aggregate failure heatmap
+8. Import/export benchmark bundles
+9. CI mode that emits a static HTML report artifact
