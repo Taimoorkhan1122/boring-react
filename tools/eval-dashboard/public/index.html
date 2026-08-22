@@ -297,15 +297,24 @@ textarea.code{min-height:420px;font-family:ui-monospace,SFMono-Regular,Menlo,mon
 }
 .batch-group-head{
   display:flex;align-items:center;justify-content:space-between;gap:var(--s3);
-  margin-bottom:var(--s2);padding-bottom:var(--s2);border-bottom:1px solid var(--line-soft);
+  margin-bottom:var(--s3);padding-bottom:var(--s2);border-bottom:1px solid var(--line-soft);
 }
 .batch-badges{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.batch-case-chips{display:flex;flex-wrap:wrap;gap:6px}
-.batch-case-chip{
-  display:inline-flex;align-items:center;gap:6px;background:#0d1219;
-  border:1px solid var(--line);border-radius:6px;padding:3px 9px;font-size:12px;cursor:pointer;
+.batch-cases-list{
+  display:flex;flex-direction:column;gap:1px;
+  background:#090d14;border:1px solid #1c2638;border-radius:var(--radius-sm);
+  overflow:hidden;
 }
-.batch-case-chip input{cursor:pointer}
+.batch-case-row{
+  display:flex;align-items:center;gap:10px;padding:7px 12px;
+  cursor:pointer;transition:background .12s ease;font-size:13px;
+  border-bottom:1px solid #131b26;user-select:none;
+}
+.batch-case-row:last-child{border-bottom:0}
+.batch-case-row:hover{background:#131c2a}
+.batch-case-row input[type="checkbox"]{cursor:pointer;width:15px;height:15px;margin:0;flex-shrink:0}
+.batch-case-row .case-name{font-weight:600;color:#dbe7ff;font-family:var(--font-mono, monospace);font-size:12px}
+.batch-case-row .case-meta{color:var(--muted);font-size:11.5px;margin-left:auto}
 </style>
 </head>
 <body>
@@ -1232,13 +1241,18 @@ function renderSelectionMatrix() {
           <a href="#" onclick="toggleGroupMatrixCases(${idx}, false);return false;" style="color:var(--muted);font-size:11.5px;text-decoration:none;">None</a>
         </div>
       </div>
-      <div class="batch-case-chips">
-        ${g.cases.map(cid => `
-          <label class="batch-case-chip">
-            <input type="checkbox" data-matrix-group="${idx}" data-matrix-case="${esc(cid)}" checked onchange="updateMatrixGroupCount(${idx})">
-            <span>${esc(cid)}</span>
-          </label>
-        `).join('')}
+      <div class="batch-cases-list">
+        ${g.cases.map(cid => {
+          const caseObj = cases.find(c => c.id === cid);
+          const skillMeta = caseObj?.skill ? `${caseObj.skill} · ${caseObj.category || ''}` : (caseObj?.category || '');
+          return `
+            <label class="batch-case-row">
+              <input type="checkbox" data-matrix-group="${idx}" data-matrix-case="${esc(cid)}" checked onchange="updateMatrixGroupCount(${idx})">
+              <span class="case-name">${esc(cid)}</span>
+              ${skillMeta ? `<span class="case-meta">${esc(skillMeta)}</span>` : ''}
+            </label>
+          `;
+        }).join('')}
       </div>
     </div>
   `).join('');
