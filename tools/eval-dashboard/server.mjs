@@ -199,13 +199,16 @@ function resolveJudgeCommand(agent, model, prompt) {
   }
 
   if (agent === 'opencode') {
-    // opencode run exposes no flag to disable tools, so the judge runs with whatever
-    // tool access the configured agent has. Prefer claude or codex for judging
-    // untrusted output; see tools/eval-dashboard/README.md.
     const args = ['run'];
     if (model) args.push('--model', model);
     args.push(prompt);
     return { command: 'opencode', args };
+  }
+
+  if (agent === 'antigravity' || agent === 'agy') {
+    const args = ['--print', prompt, '--output-format', 'text', '--dangerously-skip-permissions'];
+    if (model) args.push('--model', model);
+    return { command: 'agy', args };
   }
 
   throw new Error(`Unsupported judge agent: ${agent}`);
@@ -301,7 +304,7 @@ async function handleApi(req, res, url) {
     const caseIds = Array.isArray(body.caseIds) ? body.caseIds : [];
     const all = Boolean(body.all);
 
-    if (!['claude', 'codex', 'opencode'].includes(agent)) throw new Error('Invalid agent.');
+    if (!['claude', 'codex', 'opencode', 'antigravity', 'agy'].includes(agent)) throw new Error('Invalid agent.');
     if (!all && !caseIds.length) throw new Error('Select at least one eval case.');
 
     const started = Date.now();
@@ -346,7 +349,7 @@ async function handleApi(req, res, url) {
     const timeoutMs = Number(body.timeoutMs || 180000);
 
     if (!files.length) throw new Error('Select at least one result.');
-    if (!['claude', 'codex', 'opencode'].includes(agent)) throw new Error('Invalid judge agent.');
+    if (!['claude', 'codex', 'opencode', 'antigravity', 'agy'].includes(agent)) throw new Error('Invalid judge agent.');
 
     const judged = [];
 

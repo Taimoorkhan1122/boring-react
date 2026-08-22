@@ -64,48 +64,86 @@ function buildPrompt(testCase, { baseline = false } = {}) {
   ].join('\n');
 }
 
+const DEFAULT_MODELS = {
+  opencode: 'big-pickle',
+  claude: 'claude-haiku-4-5',
+  codex: 'gpt-5.6-luna',
+  antigravity: 'gemini-3.7-flash-low',
+  agy: 'gemini-3.7-flash-low'
+};
+
+function resolveModel(agent, explicitModel) {
+  if (explicitModel) return explicitModel;
+  return DEFAULT_MODELS[agent] ?? null;
+}
+
 function resolveCommand(agent, override, prompt, options = {}) {
   if (override) {
     return { command: override, args: [], input: prompt };
   }
 
+  const model = resolveModel(agent, options.model);
+
   switch (agent) {
-    case 'claude':
-      return { command: 'claude', args: ['-p', prompt, '--output-format', 'text'], input: null };
-
-    case 'codex':
-      {
-        const args = ['exec', '--skip-git-repo-check'];
-
-        if (options.model) {
-          args.push('--model', options.model);
-        }
-
-        args.push(prompt);
-        return { command: 'codex', args, input: null };
+    case 'claude': {
+      const args = ['-p', prompt, '--output-format', 'text'];
+      if (model) {
+        args.push('--model', model);
       }
-    case 'opencode':
-      {
-        const args = ['run'];
+      return { command: 'claude', args, input: null };
+    }
 
-        if (options.model) {
-          args.push('--model', options.model);
-        }
-
-        args.push(prompt);
-        return { command: 'opencode', args, input: null };
+    case 'codex': {
+      const args = ['exec', '--skip-git-repo-check'];
+      if (model) {
+        args.push('--model', model);
       }
+      args.push(prompt);
+      return { command: 'codex', args, input: null };
+    }
+
+    case 'opencode': {
+      const args = ['run'];
+      if (model) {
+        args.push('--model', model);
+      }
+      args.push(prompt);
+      return { command: 'opencode', args, input: null };
+    }
+
+    case 'antigravity':
+    case 'agy': {
+      const args = ['--print', prompt, '--output-format', 'text', '--dangerously-skip-permissions'];
+      if (model) {
+        args.push('--model', model);
+      }
+      return { command: 'agy', args, input: null };
+    }
+
     default:
       throw new Error(
-        `Unsupported live agent '${agent}'. Use claude, codex, opencode, or dry-run.`
+        `Unsupported live agent '${agent}'. Use claude, codex, opencode, antigravity (or agy), or dry-run.`
       );
   }
 }
 
 function displayCommand(agent, command) {
-  if (agent === 'claude') return 'claude -p <prompt> --output-format text';
-  if (agent === 'codex') return 'codex exec --skip-git-repo-check <prompt>';
-  if (agent === 'opencode') return 'opencode run <prompt>';
+  if (agent === 'claude') {
+    const modelArg = command.args.includes('--model') ? ` --model ${command.args[command.args.indexOf('--model') + 1]}` : '';
+    return `claude -p <prompt> --output-format text${modelArg}`;
+  }
+  if (agent === 'codex') {
+    const modelArg = command.args.includes('--model') ? ` --model ${command.args[command.args.indexOf('--model') + 1]}` : '';
+    return `codex exec --skip-git-repo-check${modelArg} <prompt>`;
+  }
+  if (agent === 'opencode') {
+    const modelArg = command.args.includes('--model') ? ` --model ${command.args[command.args.indexOf('--model') + 1]}` : '';
+    return `opencode run${modelArg} <prompt>`;
+  }
+  if (agent === 'antigravity' || agent === 'agy') {
+    const modelArg = command.args.includes('--model') ? ` --model ${command.args[command.args.indexOf('--model') + 1]}` : '';
+    return `agy --print <prompt> --output-format text${modelArg}`;
+  }
 
   return command.command;
 }
@@ -150,7 +188,7 @@ function runCase(testCase, args) {
     skill: testCase.skill,
     agent: args.agent,
     variant,
-    model: args.model ?? null,
+    model: resolveModel(args.agent, args.model),
     status: executionFailed ? 'execution-error' : 'completed',
     startedAt,
     durationMs: Date.now() - startedMs,
