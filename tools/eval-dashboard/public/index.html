@@ -76,7 +76,7 @@ main{padding:var(--s5) var(--s5) var(--s7);max-width:1680px;margin:0 auto}
   display:grid;grid-template-columns:minmax(260px,1.6fr) auto auto;
   gap:var(--s4);align-items:center;margin-bottom:var(--s3);
 }
-.filters{display:grid;grid-template-columns:repeat(4,minmax(120px,150px));gap:var(--s1)}
+.filters{display:grid;grid-template-columns:repeat(5,minmax(110px,150px));gap:var(--s1)}
 .view{display:flex;gap:var(--s2);align-items:center;justify-self:end}
 input,select,textarea{width:100%;background:#0e1217;color:var(--text);border:1px solid var(--line);border-radius:var(--radius-sm);padding:8px 10px}
 input:hover,select:hover{border-color:#3a4654}
@@ -185,7 +185,7 @@ textarea.code{min-height:420px;font-family:ui-monospace,SFMono-Regular,Menlo,mon
 @media(max-width:1240px){
   .controls{grid-template-columns:1fr auto;gap:var(--s3)}
   .view{grid-column:2;justify-self:end}
-  .filters{grid-column:1 / -1;grid-template-columns:repeat(4,minmax(0,1fr))}
+  .filters{grid-column:1 / -1;grid-template-columns:repeat(5,minmax(0,1fr))}
 }
 @media(max-width:900px){
   .metrics{grid-template-columns:1fr 1fr;gap:var(--s2)}
@@ -254,6 +254,11 @@ textarea.code{min-height:420px;font-family:ui-monospace,SFMono-Regular,Menlo,mon
     <input id="search" placeholder="Search case, skill, output…" aria-label="Search results" />
     <div class="filters">
       <select id="agentFilter" aria-label="Filter by agent"><option value="">All agents</option></select>
+      <select id="variantFilter" aria-label="Filter by variant">
+        <option value="">All variants</option>
+        <option value="with-skill">With skills</option>
+        <option value="baseline">Baseline (no skills)</option>
+      </select>
       <select id="modelFilter" aria-label="Filter by model"><option value="">All models</option></select>
       <select id="caseFilter" aria-label="Filter by test case"><option value="">All test cases</option></select>
       <select id="timeFilter" aria-label="Filter by time">
@@ -263,8 +268,12 @@ textarea.code{min-height:420px;font-family:ui-monospace,SFMono-Regular,Menlo,mon
     </div>
     <div class="view">
       <select id="groupBy" aria-label="Group results by">
-        <option value="case">Group by test case</option><option value="agent">Group by agent</option>
-        <option value="model">Group by model</option><option value="none">No grouping</option>
+        <option value="case">Group by test case</option>
+        <option value="agent">Group by agent</option>
+        <option value="agent-variant">Group by agent & variant</option>
+        <option value="variant">Group by variant (skill vs baseline)</option>
+        <option value="model">Group by model</option>
+        <option value="none">No grouping</option>
       </select>
     </div>
   </section>
@@ -341,6 +350,10 @@ let activeJudgments = {};
 let currentDetailFile = null;
 
 function stripAnsi(s='') { return String(s).replace(/\x1b\[[0-?]*[ -/]*[@-~]/g, ''); }
+function variantOf(r) {
+  if (r.variant === 'baseline' || r._file?.includes('-baseline') || r._file?.includes('/baseline') || r._file?.includes('baseline/')) return 'baseline';
+  return 'with-skill';
+}
 function modelOf(r) { return r.model || 'not recorded'; }
 function latestJudgment(r) { return Array.isArray(r.judgments) && r.judgments.length ? r.judgments[r.judgments.length-1] : null; }
 function scoreOf(r) {
@@ -410,15 +423,17 @@ function fillFilters() {
 
 function filtered() {
   const q=$('search').value.trim().toLowerCase();
-  const agent=$('agentFilter').value, model=$('modelFilter').value, caseId=$('caseFilter').value;
+  const agent=$('agentFilter').value, variant=$('variantFilter').value, model=$('modelFilter').value, caseId=$('caseFilter').value;
   const hours=Number($('timeFilter').value||0), cutoff=hours ? Date.now()-hours*3600e3 : 0;
   return results.filter(r=>{
     if(agent && r.agent!==agent) return false;
+    if(variant && variantOf(r)!==variant) return false;
     if(model && modelOf(r)!==model) return false;
     if(caseId && r.id!==caseId) return false;
     if(cutoff && new Date(r.startedAt||r._mtime).getTime()<cutoff) return false;
     if(q) {
-      const hay=[r.id,r.skill,r.agent,modelOf(r),r.stdout,r.stderr,r.reason].join('\n').toLowerCase();
+      const vText = variantOf(r) === 'baseline' ? 'baseline no skills' : 'with skill skills';
+      const hay=[r.id,r.skill,r.agent,modelOf(r),vText,r.stdout,r.stderr,r.reason].join('\n').toLowerCase();
       if(!hay.includes(q)) return false;
     }
     return true;
@@ -432,6 +447,8 @@ function renderMetrics(view) {
   const execErrors=view.filter(r=>r.exitCode!==0).length;
   const rate=judged.length ? Math.round(passed/judged.length*100) : null;
   const rateCls=rate===null ? 'muted' : rate>=80 ? 'good' : rate>=50 ? 'warn' : 'bad';
+  const baselineRuns = view.filter(r => variantOf(r) === 'baseline').length;
+  const skillRuns = view.filter(r => variantOf(r) === 'with-skill').length;
   $('metrics').innerHTML=`
     <div class="metric lead">
       <b class="${rateCls}">${rate===null?'—':rate+'%'}</b>
@@ -442,14 +459,17 @@ function renderMetrics(view) {
     <div class="metric"><b class="${execErrors?'bad':''}">${execErrors}</b><span>Execution errors</span></div>
     <div class="statstrip">
       <div class="stat"><span>Runs</span><b>${view.length}</b></div>
+      <div class="stat"><span>Skill / Base</span><b>${skillRuns} / ${baselineRuns}</b></div>
       <div class="stat"><span>Cases</span><b>${uniq(view.map(r=>r.id)).length}</b></div>
-      <div class="stat"><span>Models</span><b>${uniq(view.map(modelOf)).length}</b></div>
+      <div class="stat"><span>Agents</span><b>${uniq(view.map(r=>r.agent)).length}</b></div>
     </div>`;
 }
 
 function groupKey(r, key) {
   if(key==='case') return r.id || 'unknown case';
   if(key==='agent') return r.agent || 'unknown agent';
+  if(key==='agent-variant') return `${r.agent || 'unknown'} · ${variantOf(r) === 'baseline' ? 'Baseline (no skills)' : 'With skills'}`;
+  if(key==='variant') return variantOf(r) === 'baseline' ? 'Baseline (no skills)' : 'With skills';
   if(key==='model') return modelOf(r);
   return 'All results';
 }
@@ -477,7 +497,7 @@ function render() {
     <div class="resultsheet">
       <table>
         <colgroup>
-          <col style="width:44px"><col style="width:120px"><col><col style="width:110px">
+          <col style="width:44px"><col style="width:120px"><col><col style="width:130px">
           <col style="width:150px"><col style="width:74px"><col style="width:170px">
         </colgroup>
         <thead><tr>
@@ -493,6 +513,7 @@ function render() {
 function rowHtml(r) {
   const isRetrying = Boolean(activeRetries[r._file]);
   const isJudging = Boolean(activeJudgments[r._file]);
+  const isBase = variantOf(r) === 'baseline';
   const s=statusOf(r), checked=selected.has(r._file)?'checked':'';
   const preview=stripAnsi(r.stdout||r.stderr||'').replace(/\s+/g,' ').slice(0,180);
   const open=`onclick="openDetail('${encodeURIComponent(r._file)}')"`;
@@ -509,7 +530,14 @@ function rowHtml(r) {
       <div class="skill">${esc(r.skill||'')}</div>
       <div class="preview">${esc(preview||'No output')}</div>
     </td>
-    <td class="truncate" data-label="Agent">${esc(r.agent||'—')}</td>
+    <td class="truncate" data-label="Agent">
+      <div style="display:flex;flex-direction:column;gap:3px;align-items:flex-start;">
+        <strong>${esc(r.agent||'—')}</strong>
+        ${isBase
+          ? '<span class="tag-badge" style="font-size:10px;padding:1px 5px;background:#1e1e24;color:#a0a0b0;border:1px solid #33333d;">baseline</span>'
+          : '<span class="tag-badge" style="font-size:10px;padding:1px 5px;background:#0d2318;color:#52d68a;border:1px solid #1a4f32;">with skill</span>'}
+      </div>
+    </td>
     <td class="truncate" data-label="Model">${esc(modelOf(r))}</td>
     <td data-label="Score">${isJudging ? '<span class="chip" style="color:#9fc0ff;background:#152238;border-color:#2a436e">⚖️ Grading…</span>' : esc(scoreOf(r))}</td>
     <td class="small" data-label="Started">${esc(when(r.startedAt))}</td>
@@ -697,6 +725,7 @@ window.openDetail=(encoded)=>{
       </div></div>
       <div class="section"><h3>Identity</h3><div class="kv">
         <div>Case</div><div>${esc(r.id)}</div><div>Skill</div><div>${esc(r.skill)}</div>
+        <div>Variant</div><div><span class="tag-badge ${variantOf(r)==='baseline'?'missed':'met'}">${variantOf(r)==='baseline'?'Baseline (no skills)':'With skill'}</span></div>
         <div>Agent</div><div>${esc(r.agent)}</div><div>Model</div><div>${esc(modelOf(r))}</div>
         <div>Score</div><div class="score">${esc(scoreOf(r))}</div>
       </div></div>
@@ -790,7 +819,7 @@ $('exportBtn').onclick=()=>{
   const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='eval-results-export.json'; a.click(); URL.revokeObjectURL(a.href);
 };
 $('selectVisible').onchange=(e)=>{ for(const r of filtered()) e.target.checked?selected.add(r._file):selected.delete(r._file); render(); };
-['search','agentFilter','modelFilter','caseFilter','timeFilter','groupBy'].forEach(id=>$(id).addEventListener(id==='search'?'input':'change',render));
+['search','agentFilter','variantFilter','modelFilter','caseFilter','timeFilter','groupBy'].forEach(id=>$(id).addEventListener(id==='search'?'input':'change',render));
 
 $('startRun').onclick=async()=>{
   const all=$('runAll').checked;
