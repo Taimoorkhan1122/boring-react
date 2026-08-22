@@ -1,0 +1,389 @@
+#!/usr/bin/env node
+import { createServer } from 'node:http';
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const repoRoot = process.env.EVAL_REPO_ROOT
+  ? path.resolve(process.env.EVAL_REPO_ROOT)
+  : path.resolve(here, '../..');
+
+const resultsRoot = path.resolve(repoRoot, process.env.EVAL_RESULTS_DIR || '.eval-results');
+const casesDir = path.resolve(repoRoot, process.env.EVAL_CASES_DIR || 'evals/cases');
+const publicDir = path.join(here, 'public');
+const port = Number(process.env.PORT || 4317);
+
+const RUNNER_CANDIDATES = [
+  process.env.EVAL_RUNNER,
+  'evals/runners/run-agent.mjs'
+].filter(Boolean);
+
+function findRunner() {
+  for (const candidate of RUNNER_CANDIDATES) {
+    const absolute = path.isAbsolute(candidate) ? candidate : path.join(repoRoot, candidate);
+    if (fs.existsSync(absolute)) return absolute;
+  }
+  return null;
+}
+
+function safeJsonParse(text, fallback = null) {
+  try { return JSON.parse(text); } catch { return fallback; }
+}
+
+function walkJson(dir) {
+  if (!fs.existsSync(dir)) return [];
+  const out = [];
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) out.push(...walkJson(full));
+    else if (entry.isFile() && entry.name.endsWith('.json')) out.push(full);
+  }
+  return out;
+}
+
+function rel(file) {
+  return path.relative(repoRoot, file).split(path.sep).join('/');
+}
+
+function loadResults() {
+  return walkJson(resultsRoot)
+    .map((file) => {
+      const raw = fs.readFileSync(file, 'utf8');
+      const data = safeJsonParse(raw);
+      if (!data) return null;
+      const stat = fs.statSync(file);
+      return {
+        ...data,
+        _file: rel(file),
+        _mtime: stat.mtime.toISOString(),
+        _size: stat.size
+      };
+    })
+    .filter(Boolean)
+    .sort((a, b) => String(b.startedAt || b._mtime).localeCompare(String(a.startedAt || a._mtime)));
+}
+
+function loadCases() {
+  if (!fs.existsSync(casesDir)) return [];
+  return fs.readdirSync(casesDir)
+    .filter((name) => name.endsWith('.json'))
+    .map((name) => {
+      const file = path.join(casesDir, name);
+      const data = safeJsonParse(fs.readFileSync(file, 'utf8'));
+      return data ? { ...data, _file: rel(file) } : null;
+    })
+    .filter(Boolean)
+    .sort((a, b) => String(a.id).localeCompare(String(b.id)));
+}
+
+function assertInside(base, target) {
+  const resolvedBase = path.resolve(base) + path.sep;
+  const resolvedTarget = path.resolve(target);
+  if (!resolvedTarget.startsWith(resolvedBase)) throw new Error('Path escapes configured directory.');
+  return resolvedTarget;
+}
+
+function resultPathFromRelative(relative) {
+  return assertInside(resultsRoot, path.join(repoRoot, relative));
+}
+
+function casePathById(id) {
+  const cases = loadCases();
+  const found = cases.find((c) => c.id === id);
+  if (!found) throw new Error(`Unknown eval case: ${id}`);
+  return assertInside(casesDir, path.join(repoRoot, found._file));
+}
+
+function runProcess(command, args, { timeoutMs = 180000 } = {}) {
+  return new Promise((resolve) => {
+    const child = spawn(command, args, {
+      cwd: repoRoot,
+      env: process.env,
+      shell: false,
+      stdio: ['ignore', 'pipe', 'pipe']
+    });
+
+    let stdout = '';
+    let stderr = '';
+    let timedOut = false;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      child.kill('SIGTERM');
+      setTimeout(() => child.kill('SIGKILL'), 1500).unref();
+    }, timeoutMs);
+
+    child.stdout.on('data', (chunk) => { stdout += chunk.toString(); });
+    child.stderr.on('data', (chunk) => { stderr += chunk.toString(); });
+    child.on('error', (error) => {
+      clearTimeout(timer);
+      resolve({ exitCode: null, signal: null, stdout, stderr, error: error.message, timedOut });
+    });
+    child.on('close', (exitCode, signal) => {
+      clearTimeout(timer);
+      resolve({ exitCode, signal, stdout, stderr, timedOut });
+    });
+  });
+}
+
+function judgePrompt(result) {
+  return [
+    'You are grading an AI agent evaluation result.',
+    'Apply only the provided rubric. Do not reward style unless the rubric asks for it.',
+    'Return VALID JSON ONLY. No markdown fences.',
+    '',
+    'Required JSON shape:',
+    '{"score": number, "maxScore": number, "pass": boolean, "summary": string, "must": [{"behavior": string, "met": boolean, "pointsAwarded": number, "reason": string}], "mustNot": [{"behavior": string, "violated": boolean, "penaltyApplied": number, "reason": string}]}',
+    '',
+    `EVAL ID: ${result.id}`,
+    `SKILL: ${result.skill}`,
+    `AGENT: ${result.agent}`,
+    `MODEL: ${result.model ?? 'unknown/default'}`,
+    `EXIT CODE: ${result.exitCode}`,
+    '',
+    'RUBRIC:',
+    JSON.stringify(result.rubric ?? {}, null, 2),
+    '',
+    'REASON:',
+    result.reason ?? '',
+    '',
+    'AGENT STDOUT:',
+    result.stdout ?? '',
+    '',
+    'AGENT STDERR:',
+    result.stderr ?? ''
+  ].join('\n');
+}
+
+function resolveJudgeCommand(agent, model, prompt) {
+  if (agent === 'claude') {
+    const args = ['-p', prompt, '--output-format', 'text'];
+    if (model) args.push('--model', model);
+    return { command: 'claude', args };
+  }
+
+  if (agent === 'codex') {
+    const args = ['exec', '--skip-git-repo-check'];
+    if (model) args.push('--model', model);
+    args.push(prompt);
+    return { command: 'codex', args };
+  }
+
+  if (agent === 'opencode') {
+    const args = ['run'];
+    if (model) args.push('--model', model);
+    args.push(prompt);
+    return { command: 'opencode', args };
+  }
+
+  throw new Error(`Unsupported judge agent: ${agent}`);
+}
+
+function tryExtractJson(text) {
+  const trimmed = text.trim();
+  const direct = safeJsonParse(trimmed);
+  if (direct) return direct;
+
+  const first = trimmed.indexOf('{');
+  const last = trimmed.lastIndexOf('}');
+  if (first !== -1 && last > first) {
+    const extracted = safeJsonParse(trimmed.slice(first, last + 1));
+    if (extracted) return extracted;
+  }
+  return null;
+}
+
+function writeJson(file, value) {
+  fs.writeFileSync(file, `${JSON.stringify(value, null, 2)}\n`);
+}
+
+async function readBody(req) {
+  let body = '';
+  for await (const chunk of req) {
+    body += chunk;
+    if (body.length > 2 * 1024 * 1024) throw new Error('Request body too large.');
+  }
+  return body ? JSON.parse(body) : {};
+}
+
+function sendJson(res, status, value) {
+  res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
+  res.end(JSON.stringify(value));
+}
+
+function sendText(res, status, text, contentType = 'text/plain; charset=utf-8') {
+  res.writeHead(status, { 'content-type': contentType, 'cache-control': 'no-store' });
+  res.end(text);
+}
+
+function serveStatic(urlPath, res) {
+  const clean = urlPath === '/' ? '/index.html' : urlPath;
+  const target = assertInside(publicDir, path.join(publicDir, clean));
+  if (!fs.existsSync(target) || !fs.statSync(target).isFile()) return false;
+  const ext = path.extname(target);
+  const type = ext === '.html' ? 'text/html; charset=utf-8'
+    : ext === '.js' ? 'text/javascript; charset=utf-8'
+    : ext === '.css' ? 'text/css; charset=utf-8'
+    : 'application/octet-stream';
+  sendText(res, 200, fs.readFileSync(target), type);
+  return true;
+}
+
+async function handleApi(req, res, url) {
+  if (req.method === 'GET' && url.pathname === '/api/meta') {
+    return sendJson(res, 200, {
+      repoRoot,
+      resultsRoot: rel(resultsRoot),
+      casesDir: rel(casesDir),
+      runner: findRunner() ? rel(findRunner()) : null
+    });
+  }
+
+  if (req.method === 'GET' && url.pathname === '/api/results') {
+    return sendJson(res, 200, { results: loadResults() });
+  }
+
+  if (req.method === 'GET' && url.pathname === '/api/cases') {
+    return sendJson(res, 200, { cases: loadCases() });
+  }
+
+  if (req.method === 'PUT' && url.pathname.startsWith('/api/cases/')) {
+    const id = decodeURIComponent(url.pathname.slice('/api/cases/'.length));
+    const body = await readBody(req);
+    const next = body.case;
+    if (!next || typeof next !== 'object') throw new Error('Expected body.case JSON object.');
+    if (next.id !== id) throw new Error('Case id cannot be changed from this endpoint.');
+    const file = casePathById(id);
+    writeJson(file, next);
+    return sendJson(res, 200, { ok: true, case: { ...next, _file: rel(file) } });
+  }
+
+  if (req.method === 'POST' && url.pathname === '/api/run') {
+    const body = await readBody(req);
+    const runner = findRunner();
+    if (!runner) throw new Error('Could not locate run-agent.mjs. Set EVAL_RUNNER.');
+
+    const agent = body.agent;
+    const model = body.model || null;
+    const timeoutMs = Number(body.timeoutMs || 180000);
+    const caseIds = Array.isArray(body.caseIds) ? body.caseIds : [];
+    const all = Boolean(body.all);
+
+    if (!['claude', 'codex', 'opencode'].includes(agent)) throw new Error('Invalid agent.');
+    if (!all && !caseIds.length) throw new Error('Select at least one eval case.');
+
+    const started = Date.now();
+    const executions = [];
+
+    if (all) {
+      const args = [runner, '--agent', agent, '--all', '--timeout-ms', String(timeoutMs)];
+      if (model) args.push('--model', model);
+      const result = await runProcess(process.execPath, args, { timeoutMs: Math.max(timeoutMs * Math.max(loadCases().length, 1), timeoutMs) });
+      executions.push({ caseId: '*', ...result });
+    } else {
+      for (const caseId of caseIds) {
+        const args = [runner, '--agent', agent, '--case', caseId, '--timeout-ms', String(timeoutMs)];
+        if (model) args.push('--model', model);
+        const result = await runProcess(process.execPath, args, { timeoutMs: timeoutMs + 5000 });
+        executions.push({ caseId, ...result });
+      }
+    }
+
+    // Annotate newly written results with an explicit UI-selected model if the runner
+    // does not yet record it itself. This keeps model grouping reproducible.
+    if (model && fs.existsSync(resultsRoot)) {
+      for (const file of walkJson(resultsRoot)) {
+        const stat = fs.statSync(file);
+        if (stat.mtimeMs + 1500 < started) continue;
+        const data = safeJsonParse(fs.readFileSync(file, 'utf8'));
+        if (data && !data.model && data.agent === agent) {
+          data.model = model;
+          writeJson(file, data);
+        }
+      }
+    }
+
+    return sendJson(res, 200, { ok: executions.every((x) => x.exitCode === 0), executions });
+  }
+
+  if (req.method === 'POST' && url.pathname === '/api/judge') {
+    const body = await readBody(req);
+    const files = Array.isArray(body.files) ? body.files : [];
+    const agent = body.agent;
+    const model = body.model || null;
+    const timeoutMs = Number(body.timeoutMs || 180000);
+
+    if (!files.length) throw new Error('Select at least one result.');
+    if (!['claude', 'codex', 'opencode'].includes(agent)) throw new Error('Invalid judge agent.');
+
+    const judged = [];
+
+    for (const relative of files) {
+      const file = resultPathFromRelative(relative);
+      const result = safeJsonParse(fs.readFileSync(file, 'utf8'));
+      if (!result) {
+        judged.push({ file: relative, ok: false, error: 'Invalid result JSON.' });
+        continue;
+      }
+
+      const prompt = judgePrompt(result);
+      const cmd = resolveJudgeCommand(agent, model, prompt);
+      const exec = await runProcess(cmd.command, cmd.args, { timeoutMs });
+      const parsed = exec.exitCode === 0 ? tryExtractJson(exec.stdout) : null;
+
+      const judgment = {
+        judgedAt: new Date().toISOString(),
+        judgeAgent: agent,
+        judgeModel: model,
+        exitCode: exec.exitCode,
+        signal: exec.signal,
+        timedOut: exec.timedOut,
+        rawStdout: exec.stdout,
+        rawStderr: exec.stderr,
+        ...(parsed ? { verdict: parsed } : { error: exec.error || 'Judge did not return valid JSON.' })
+      };
+
+      result.judgments = Array.isArray(result.judgments) ? result.judgments : [];
+      result.judgments.push(judgment);
+      writeJson(file, result);
+      judged.push({ file: relative, ok: Boolean(parsed), judgment });
+    }
+
+    return sendJson(res, 200, { judged });
+  }
+
+  if (req.method === 'POST' && url.pathname === '/api/results/patch') {
+    const body = await readBody(req);
+    const file = resultPathFromRelative(body.file);
+    const current = safeJsonParse(fs.readFileSync(file, 'utf8'));
+    if (!current) throw new Error('Invalid result JSON.');
+    const allowed = ['notes', 'tags', 'model'];
+    for (const key of allowed) {
+      if (Object.hasOwn(body.patch || {}, key)) current[key] = body.patch[key];
+    }
+    writeJson(file, current);
+    return sendJson(res, 200, { ok: true });
+  }
+
+  sendJson(res, 404, { error: 'Not found' });
+}
+
+const server = createServer(async (req, res) => {
+  try {
+    const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
+    if (url.pathname.startsWith('/api/')) return await handleApi(req, res, url);
+    if (serveStatic(url.pathname, res)) return;
+    sendJson(res, 404, { error: 'Not found' });
+  } catch (error) {
+    sendJson(res, 400, { error: error?.message || String(error) });
+  }
+});
+
+server.listen(port, '127.0.0.1', () => {
+  console.log(`Eval dashboard: http://127.0.0.1:${port}`);
+  console.log(`Repo root:      ${repoRoot}`);
+  console.log(`Results:        ${resultsRoot}`);
+  console.log(`Cases:          ${casesDir}`);
+  console.log(`Runner:         ${findRunner() || 'NOT FOUND (set EVAL_RUNNER)'}`);
+});

@@ -1,0 +1,370 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Agent Skill Eval Dashboard</title>
+<style>
+:root {
+  color-scheme: dark;
+  --bg:#0b0d10; --panel:#12161b; --panel2:#171c22; --line:#28313b;
+  --text:#edf2f7; --muted:#94a3b8; --good:#45d483; --bad:#ff6b6b;
+  --warn:#f7c65c; --accent:#7aa2ff; --chip:#202833;
+}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.45 ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:var(--bg);color:var(--text)}
+button,input,select,textarea{font:inherit}
+button{cursor:pointer}
+header{position:sticky;top:0;z-index:30;display:flex;gap:12px;align-items:center;justify-content:space-between;padding:14px 20px;border-bottom:1px solid var(--line);background:rgba(11,13,16,.95);backdrop-filter:blur(12px)}
+h1{font-size:16px;margin:0}.subtitle{color:var(--muted);font-size:12px}
+.actions{display:flex;gap:8px;flex-wrap:wrap}
+button,.btn{border:1px solid var(--line);background:var(--panel2);color:var(--text);border-radius:8px;padding:8px 11px}
+button.primary{background:var(--accent);color:#08111f;border-color:transparent;font-weight:700}
+button.danger{color:#ffd7d7;border-color:#673737}
+button:disabled{opacity:.45;cursor:not-allowed}
+main{padding:18px 20px 50px}
+.metrics{display:grid;grid-template-columns:repeat(6,minmax(120px,1fr));gap:10px;margin-bottom:14px}
+.metric{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px}
+.metric b{font-size:22px;display:block}.metric span{color:var(--muted);font-size:12px}
+.toolbar{display:grid;grid-template-columns:2fr repeat(5,minmax(130px,1fr));gap:8px;margin-bottom:10px}
+input,select,textarea{width:100%;background:#0e1217;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px}
+.secondarybar{display:flex;gap:8px;align-items:center;justify-content:space-between;margin-bottom:12px}
+.small{font-size:12px;color:var(--muted)}
+.group{margin:14px 0}
+.group-title{display:flex;gap:8px;align-items:center;margin:8px 0;color:#dbe7ff}
+.group-title .count{color:var(--muted);font-size:12px}
+table{width:100%;border-collapse:separate;border-spacing:0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);background:#101419;position:sticky;top:58px}
+tr:last-child td{border-bottom:0} tbody tr:hover{background:#151b22}
+.clickable{cursor:pointer}
+.chip{display:inline-block;background:var(--chip);border:1px solid var(--line);border-radius:999px;padding:2px 7px;font-size:11px;margin:1px}
+.good{color:var(--good)}.bad{color:var(--bad)}.warn{color:var(--warn)}.muted{color:var(--muted)}
+pre{white-space:pre-wrap;word-break:break-word;background:#090c0f;border:1px solid var(--line);padding:12px;border-radius:8px;max-height:420px;overflow:auto}
+dialog{width:min(1100px,94vw);max-height:90vh;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:12px;padding:0}
+dialog::backdrop{background:rgba(0,0,0,.68)}
+.modal-head{position:sticky;top:0;background:var(--panel);display:flex;align-items:center;justify-content:space-between;padding:14px 16px;border-bottom:1px solid var(--line);z-index:2}
+.modal-body{padding:16px;overflow:auto}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.section{margin:14px 0}.section h3{margin:0 0 7px;font-size:13px}
+.kv{display:grid;grid-template-columns:140px 1fr;gap:5px 12px}.kv div:nth-child(odd){color:var(--muted)}
+.score{font-size:28px;font-weight:800}
+textarea.code{min-height:420px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px}
+.toast{position:fixed;right:18px;bottom:18px;background:#1a222b;border:1px solid var(--line);padding:10px 13px;border-radius:8px;z-index:60;display:none}
+.empty{padding:40px;text-align:center;color:var(--muted);border:1px dashed var(--line);border-radius:10px}
+@media(max-width:1100px){.metrics{grid-template-columns:repeat(3,1fr)}.toolbar{grid-template-columns:1fr 1fr 1fr}.grid2{grid-template-columns:1fr}}
+@media(max-width:700px){header{align-items:flex-start;flex-direction:column}.metrics{grid-template-columns:1fr 1fr}.toolbar{grid-template-columns:1fr}.grid3{grid-template-columns:1fr}th:nth-child(5),td:nth-child(5){display:none}}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Agent Skill Eval Dashboard</h1>
+    <div class="subtitle" id="repoMeta">Loading…</div>
+  </div>
+  <div class="actions">
+    <button id="refreshBtn">Refresh</button>
+    <button id="exportBtn">Export selected</button>
+    <button id="judgeBtn">Judge selected</button>
+    <button id="runBtn" class="primary">Run evals</button>
+  </div>
+</header>
+
+<main>
+  <section class="metrics" id="metrics"></section>
+
+  <section class="toolbar">
+    <input id="search" placeholder="Search case, skill, output…" />
+    <select id="agentFilter"><option value="">All agents</option></select>
+    <select id="modelFilter"><option value="">All models</option></select>
+    <select id="caseFilter"><option value="">All test cases</option></select>
+    <select id="timeFilter">
+      <option value="">All time</option><option value="1">Last hour</option><option value="24">Last 24h</option>
+      <option value="168">Last 7d</option><option value="720">Last 30d</option>
+    </select>
+    <select id="groupBy">
+      <option value="case">Group by test case</option><option value="agent">Group by agent</option>
+      <option value="model">Group by model</option><option value="none">No grouping</option>
+    </select>
+  </section>
+
+  <div class="secondarybar">
+    <label><input type="checkbox" id="selectVisible" style="width:auto"> Select visible</label>
+    <div class="small"><span id="visibleCount">0</span> visible · <span id="selectedCount">0</span> selected · auto-refresh <input id="autoRefresh" type="checkbox" checked style="width:auto"></div>
+  </div>
+
+  <section id="results"></section>
+</main>
+
+<dialog id="detailDialog">
+  <div class="modal-head"><strong id="detailTitle">Result</strong><button onclick="detailDialog.close()">Close</button></div>
+  <div class="modal-body" id="detailBody"></div>
+</dialog>
+
+<dialog id="runDialog">
+  <div class="modal-head"><strong>Run evaluations</strong><button onclick="runDialog.close()">Close</button></div>
+  <div class="modal-body">
+    <div class="grid3">
+      <label>Agent<select id="runAgent"><option>claude</option><option>codex</option><option>opencode</option></select></label>
+      <label>Model (optional)<input id="runModel" placeholder="provider/model or CLI model id"></label>
+      <label>Timeout per eval (ms)<input id="runTimeout" type="number" value="180000"></label>
+    </div>
+    <div class="section"><label><input type="checkbox" id="runAll" style="width:auto"> Run all cases</label></div>
+    <div class="section"><h3>Cases</h3><div id="runCases"></div></div>
+    <div class="actions"><button id="startRun" class="primary">Start run</button></div>
+    <div class="section"><pre id="runOutput">No run started.</pre></div>
+  </div>
+</dialog>
+
+<dialog id="judgeDialog">
+  <div class="modal-head"><strong>LLM judge</strong><button onclick="judgeDialog.close()">Close</button></div>
+  <div class="modal-body">
+    <div class="grid3">
+      <label>Judge agent<select id="judgeAgent"><option>claude</option><option>codex</option><option>opencode</option></select></label>
+      <label>Judge model (optional)<input id="judgeModel" placeholder="model id"></label>
+      <label>Timeout per result (ms)<input id="judgeTimeout" type="number" value="180000"></label>
+    </div>
+    <p class="small">The judge receives only the stored result, rubric, and reason. Its verdict is appended to <code>judgments[]</code> in the original result JSON.</p>
+    <div class="actions"><button id="startJudge" class="primary">Judge selected</button></div>
+    <div class="section"><pre id="judgeOutput">No judging started.</pre></div>
+  </div>
+</dialog>
+
+<dialog id="editCaseDialog">
+  <div class="modal-head"><strong id="editCaseTitle">Edit eval case</strong><button onclick="editCaseDialog.close()">Close</button></div>
+  <div class="modal-body">
+    <textarea id="caseEditor" class="code"></textarea>
+    <div class="actions" style="margin-top:10px"><button id="saveCase" class="primary">Save case</button></div>
+  </div>
+</dialog>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let results = [];
+let cases = [];
+let meta = {};
+let selected = new Set();
+let editingCaseId = null;
+
+function esc(value='') {
+  return String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]));
+}
+function stripAnsi(s='') { return String(s).replace(/\x1b\[[0-?]*[ -/]*[@-~]/g, ''); }
+function modelOf(r) { return r.model || 'not recorded'; }
+function latestJudgment(r) { return Array.isArray(r.judgments) && r.judgments.length ? r.judgments[r.judgments.length-1] : null; }
+function scoreOf(r) {
+  const j = latestJudgment(r);
+  const v = j?.verdict;
+  return v && Number.isFinite(Number(v.score)) ? `${v.score}/${v.maxScore ?? r.rubric?.maxScore ?? '?'}` : '—';
+}
+function statusOf(r) {
+  if (r.exitCode !== 0) return {text:'execution error', cls:'bad'};
+  const j = latestJudgment(r);
+  if (!j?.verdict) return {text:'unjudged', cls:'muted'};
+  return j.verdict.pass ? {text:'pass', cls:'good'} : {text:'fail', cls:'bad'};
+}
+function when(value) {
+  if (!value) return '—';
+  const d = new Date(value);
+  return Number.isNaN(d.getTime()) ? value : d.toLocaleString();
+}
+function uniq(values){ return [...new Set(values.filter(Boolean))].sort((a,b)=>String(a).localeCompare(String(b))); }
+
+async function api(url, options={}) {
+  const res = await fetch(url, {headers:{'content-type':'application/json'}, ...options});
+  const body = await res.json().catch(()=>({}));
+  if (!res.ok) throw new Error(body.error || `HTTP ${res.status}`);
+  return body;
+}
+function toast(msg) {
+  $('toast').textContent = msg; $('toast').style.display='block';
+  setTimeout(()=>$('toast').style.display='none', 2400);
+}
+
+async function refresh() {
+  const [r,c,m] = await Promise.all([api('/api/results'),api('/api/cases'),api('/api/meta')]);
+  results = r.results; cases = c.cases; meta = m;
+  $('repoMeta').textContent = `${meta.repoRoot} · ${meta.resultsRoot} · runner: ${meta.runner || 'not found'}`;
+  fillFilters(); render(); renderRunCases();
+}
+
+function fillSelect(id, values, current, label) {
+  const el=$(id); el.innerHTML=`<option value="">${label}</option>` + values.map(v=>`<option value="${esc(v)}">${esc(v)}</option>`).join('');
+  el.value=current || '';
+}
+function fillFilters() {
+  fillSelect('agentFilter', uniq(results.map(r=>r.agent)), $('agentFilter').value, 'All agents');
+  fillSelect('modelFilter', uniq(results.map(modelOf)), $('modelFilter').value, 'All models');
+  fillSelect('caseFilter', uniq(results.map(r=>r.id)), $('caseFilter').value, 'All test cases');
+}
+
+function filtered() {
+  const q=$('search').value.trim().toLowerCase();
+  const agent=$('agentFilter').value, model=$('modelFilter').value, caseId=$('caseFilter').value;
+  const hours=Number($('timeFilter').value||0), cutoff=hours ? Date.now()-hours*3600e3 : 0;
+  return results.filter(r=>{
+    if(agent && r.agent!==agent) return false;
+    if(model && modelOf(r)!==model) return false;
+    if(caseId && r.id!==caseId) return false;
+    if(cutoff && new Date(r.startedAt||r._mtime).getTime()<cutoff) return false;
+    if(q) {
+      const hay=[r.id,r.skill,r.agent,modelOf(r),r.stdout,r.stderr,r.reason].join('\n').toLowerCase();
+      if(!hay.includes(q)) return false;
+    }
+    return true;
+  });
+}
+
+function renderMetrics(view) {
+  const judged=view.filter(r=>latestJudgment(r)?.verdict);
+  const passed=judged.filter(r=>latestJudgment(r).verdict.pass).length;
+  const execErrors=view.filter(r=>r.exitCode!==0).length;
+  const passRate=judged.length ? Math.round(passed/judged.length*100)+'%' : '—';
+  const cards=[
+    [view.length,'Runs'], [uniq(view.map(r=>r.id)).length,'Cases'], [judged.length,'Judged'],
+    [passRate,'Pass rate'], [execErrors,'Execution errors'], [uniq(view.map(modelOf)).length,'Models']
+  ];
+  $('metrics').innerHTML=cards.map(([v,l])=>`<div class="metric"><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('');
+}
+
+function groupKey(r, key) {
+  if(key==='case') return r.id || 'unknown case';
+  if(key==='agent') return r.agent || 'unknown agent';
+  if(key==='model') return modelOf(r);
+  return 'All results';
+}
+
+function render() {
+  const view=filtered(); renderMetrics(view);
+  $('visibleCount').textContent=view.length; $('selectedCount').textContent=selected.size;
+  const groupBy=$('groupBy').value;
+  const groups=new Map();
+  for(const r of view) {
+    const k=groupKey(r,groupBy);
+    if(!groups.has(k)) groups.set(k,[]);
+    groups.get(k).push(r);
+  }
+  if(!view.length){ $('results').innerHTML='<div class="empty">No eval results match these filters.</div>'; return; }
+  $('results').innerHTML=[...groups.entries()].map(([key,items])=>`
+    <div class="group">
+      ${groupBy!=='none'?`<div class="group-title"><strong>${esc(key)}</strong><span class="count">${items.length} runs</span></div>`:''}
+      <table>
+        <thead><tr><th></th><th>Status</th><th>Case</th><th>Agent</th><th>Model</th><th>Score</th><th>Started</th><th>Output</th></tr></thead>
+        <tbody>${items.map(rowHtml).join('')}</tbody>
+      </table>
+    </div>`).join('');
+}
+
+function rowHtml(r) {
+  const s=statusOf(r), checked=selected.has(r._file)?'checked':'';
+  const preview=stripAnsi(r.stdout||r.stderr||'').replace(/\s+/g,' ').slice(0,140);
+  return `<tr>
+    <td><input type="checkbox" style="width:auto" ${checked} onchange="toggleSelected('${encodeURIComponent(r._file)}',this.checked);event.stopPropagation()"></td>
+    <td class="${s.cls}">${esc(s.text)}</td>
+    <td class="clickable" onclick="openDetail('${encodeURIComponent(r._file)}')"><strong>${esc(r.id)}</strong><div class="small">${esc(r.skill||'')}</div></td>
+    <td>${esc(r.agent||'—')}</td><td>${esc(modelOf(r))}</td><td>${esc(scoreOf(r))}</td>
+    <td>${esc(when(r.startedAt))}</td>
+    <td class="clickable" onclick="openDetail('${encodeURIComponent(r._file)}')"><span class="small">${esc(preview||'No output')}</span></td>
+  </tr>`;
+}
+window.toggleSelected=(encoded,on)=>{ const f=decodeURIComponent(encoded); on?selected.add(f):selected.delete(f); render(); };
+window.openDetail=(encoded)=>{
+  const file=decodeURIComponent(encoded), r=results.find(x=>x._file===file); if(!r)return;
+  const s=statusOf(r), j=latestJudgment(r), caseDef=cases.find(c=>c.id===r.id);
+  $('detailTitle').textContent=`${r.id} · ${r.agent} · ${modelOf(r)}`;
+  $('detailBody').innerHTML=`
+    <div class="grid2">
+      <div class="section"><h3>Run</h3><div class="kv">
+        <div>Status</div><div class="${s.cls}">${esc(s.text)}</div><div>Started</div><div>${esc(when(r.startedAt))}</div>
+        <div>Exit code</div><div>${esc(r.exitCode)}</div><div>Signal</div><div>${esc(r.signal??'—')}</div>
+        <div>File</div><div><code>${esc(r._file)}</code></div><div>Command</div><div><code>${esc(r.command||'—')}</code></div>
+      </div></div>
+      <div class="section"><h3>Identity</h3><div class="kv">
+        <div>Case</div><div>${esc(r.id)}</div><div>Skill</div><div>${esc(r.skill)}</div>
+        <div>Agent</div><div>${esc(r.agent)}</div><div>Model</div><div>${esc(modelOf(r))}</div>
+        <div>Score</div><div class="score">${esc(scoreOf(r))}</div>
+      </div></div>
+    </div>
+    <div class="actions">
+      <button onclick="rerun('${encodeURIComponent(r.id)}','${encodeURIComponent(r.agent)}','${encodeURIComponent(r.model||'')}')">Rerun same eval</button>
+      ${caseDef?`<button onclick="editCase('${encodeURIComponent(r.id)}')">Edit eval case</button>`:''}
+      <button onclick="editResultMeta('${encodeURIComponent(r._file)}')">Edit notes/tags/model</button>
+    </div>
+    ${j?`<div class="section"><h3>Latest judgment</h3><pre>${esc(JSON.stringify(j,null,2))}</pre></div>`:''}
+    <div class="section"><h3>Rubric</h3><pre>${esc(JSON.stringify(r.rubric||{},null,2))}</pre></div>
+    <div class="section"><h3>Reason</h3><pre>${esc(r.reason||'')}</pre></div>
+    <div class="section"><h3>stdout</h3><pre>${esc(stripAnsi(r.stdout||''))}</pre></div>
+    <div class="section"><h3>stderr / logs</h3><pre>${esc(stripAnsi(r.stderr||''))}</pre></div>
+    <details class="section"><summary>Raw result JSON</summary><pre>${esc(JSON.stringify(r,null,2))}</pre></details>`;
+  detailDialog.showModal();
+};
+
+window.rerun=(caseId,agent,model)=>{
+  runDialog.showModal(); $('runAgent').value=decodeURIComponent(agent); $('runModel').value=decodeURIComponent(model);
+  $('runAll').checked=false;
+  document.querySelectorAll('[data-run-case]').forEach(x=>x.checked=x.value===decodeURIComponent(caseId));
+};
+window.editCase=(encoded)=>{
+  const id=decodeURIComponent(encoded), c=cases.find(x=>x.id===id); if(!c)return;
+  editingCaseId=id; $('editCaseTitle').textContent=`Edit ${id}`;
+  const clean={...c}; delete clean._file; $('caseEditor').value=JSON.stringify(clean,null,2); editCaseDialog.showModal();
+};
+window.editResultMeta=async(encoded)=>{
+  const file=decodeURIComponent(encoded), r=results.find(x=>x._file===file); if(!r)return;
+  const notes=prompt('Notes',r.notes||''); if(notes===null)return;
+  const tagsRaw=prompt('Tags, comma separated',(r.tags||[]).join(', ')); if(tagsRaw===null)return;
+  const model=prompt('Model',r.model||''); if(model===null)return;
+  await api('/api/results/patch',{method:'POST',body:JSON.stringify({file,patch:{notes,tags:tagsRaw.split(',').map(s=>s.trim()).filter(Boolean),model:model||null}})});
+  toast('Result metadata saved'); await refresh();
+};
+
+function renderRunCases(){
+  $('runCases').innerHTML=cases.map(c=>`<label style="display:block;padding:4px 0"><input data-run-case type="checkbox" style="width:auto" value="${esc(c.id)}"> <strong>${esc(c.id)}</strong> <span class="small">${esc(c.skill||'')} · ${esc(c.category||'')}</span></label>`).join('');
+}
+
+$('refreshBtn').onclick=()=>refresh().catch(e=>toast(e.message));
+$('runBtn').onclick=()=>runDialog.showModal();
+$('judgeBtn').onclick=()=>{ if(!selected.size)return toast('Select result(s) first'); judgeDialog.showModal(); };
+$('exportBtn').onclick=()=>{
+  const data=results.filter(r=>selected.has(r._file)); if(!data.length)return toast('Select result(s) first');
+  const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='eval-results-export.json'; a.click(); URL.revokeObjectURL(a.href);
+};
+$('selectVisible').onchange=(e)=>{ for(const r of filtered()) e.target.checked?selected.add(r._file):selected.delete(r._file); render(); };
+['search','agentFilter','modelFilter','caseFilter','timeFilter','groupBy'].forEach(id=>$(id).addEventListener(id==='search'?'input':'change',render));
+
+$('startRun').onclick=async()=>{
+  const all=$('runAll').checked;
+  const caseIds=[...document.querySelectorAll('[data-run-case]:checked')].map(x=>x.value);
+  $('runOutput').textContent='Running…';
+  try{
+    const out=await api('/api/run',{method:'POST',body:JSON.stringify({
+      agent:$('runAgent').value,model:$('runModel').value||null,timeoutMs:Number($('runTimeout').value),all,caseIds
+    })});
+    $('runOutput').textContent=JSON.stringify(out,null,2); await refresh();
+  }catch(e){$('runOutput').textContent=e.stack||e.message}
+};
+$('startJudge').onclick=async()=>{
+  $('judgeOutput').textContent='Judging…';
+  try{
+    const out=await api('/api/judge',{method:'POST',body:JSON.stringify({
+      files:[...selected],agent:$('judgeAgent').value,model:$('judgeModel').value||null,timeoutMs:Number($('judgeTimeout').value)
+    })});
+    $('judgeOutput').textContent=JSON.stringify(out,null,2); await refresh();
+  }catch(e){$('judgeOutput').textContent=e.stack||e.message}
+};
+$('saveCase').onclick=async()=>{
+  try{
+    const parsed=JSON.parse($('caseEditor').value);
+    await api('/api/cases/'+encodeURIComponent(editingCaseId),{method:'PUT',body:JSON.stringify({case:parsed})});
+    editCaseDialog.close(); toast('Eval case saved'); await refresh();
+  }catch(e){toast(e.message)}
+};
+
+setInterval(()=>{ if($('autoRefresh').checked && ![detailDialog,runDialog,judgeDialog,editCaseDialog].some(d=>d.open)) refresh().catch(()=>{}); },5000);
+refresh().catch(e=>toast(e.message));
+</script>
+</body>
+</html>

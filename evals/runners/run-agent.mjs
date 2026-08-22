@@ -17,16 +17,28 @@ function loadCases() {
 }
 
 function parseArgs(argv) {
-  const result = { agent: 'dry-run', caseId: null, all: false, list: false, command: null, timeoutMs: 180000 };
+  const result = {
+    agent: 'dry-run',
+    caseId: null,
+    all: false,
+    list: false,
+    command: null,
+    model: null,
+    timeoutMs: 180000
+  };
+
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
+
     if (arg === '--agent') result.agent = argv[++i];
     else if (arg === '--case') result.caseId = argv[++i];
     else if (arg === '--all') result.all = true;
     else if (arg === '--list') result.list = true;
     else if (arg === '--command') result.command = argv[++i];
+    else if (arg === '--model') result.model = argv[++i];
     else if (arg === '--timeout-ms') result.timeoutMs = Number(argv[++i]);
   }
+
   return result;
 }
 
@@ -41,20 +53,50 @@ function buildPrompt(testCase) {
   ].join('\n');
 }
 
-function resolveCommand(agent, override, prompt) {
+function resolveCommand(agent, override, prompt, options = {}) {
   if (override) {
     return { command: override, args: [], input: prompt };
   }
-  if (agent === 'claude') {
-    return { command: 'claude', args: ['-p', prompt, '--output-format', 'text'], input: null };
+
+  switch (agent) {
+    case 'claude':
+      return { command: 'claude', args: ['-p', prompt, '--output-format', 'text'], input: null };
+
+    case 'codex':
+      {
+        const args = ['exec', '--skip-git-repo-check'];
+
+        if (options.model) {
+          args.push('--model', options.model);
+        }
+
+        args.push(prompt);
+        return { command: 'codex', args, input: null };
+      }
+    case 'opencode':
+      {
+        const args = ['run'];
+
+        if (options.model) {
+          args.push('--model', options.model);
+        }
+
+        args.push(prompt);
+        return { command: 'opencode', args, input: null };
+      }
+    default:
+      throw new Error(
+        `Unsupported live agent '${agent}'. Use claude, codex, opencode, or dry-run.`
+      );
   }
-  if (agent === 'codex') {
-    return { command: 'codex', args: ['exec', '--skip-git-repo-check', prompt], input: null };
-  }
-  if (agent === 'opencode') {
-    return { command: 'opencode', args: ['-p', prompt, '--output-format', 'text'], input: null };
-  }
-  throw new Error(`Unsupported live agent '${agent}'. Use claude, codex, or dry-run.`);
+}
+
+function displayCommand(agent, command) {
+  if (agent === 'claude') return 'claude -p <prompt> --output-format text';
+  if (agent === 'codex') return 'codex exec --skip-git-repo-check <prompt>';
+  if (agent === 'opencode') return 'opencode run <prompt>';
+
+  return command.command;
 }
 
 function runCase(testCase, args) {
@@ -64,8 +106,10 @@ function runCase(testCase, args) {
     return { status: 'dry-run', prompt };
   }
 
-  const command = resolveCommand(args.agent, args.command, prompt);
+
+  const command = resolveCommand(args.agent, args.command, prompt, args);
   const startedAt = new Date().toISOString();
+  const startedMs = Date.now();
   const result = spawnSync(command.command, command.args, {
     cwd: repoRoot,
     input: command.input ?? undefined,
@@ -74,12 +118,18 @@ function runCase(testCase, args) {
     maxBuffer: 10 * 1024 * 1024,
     env: process.env
   });
+
+  const executionFailed = Boolean(result.error) || result.status !== 0;
+
   const record = {
     id: testCase.id,
     skill: testCase.skill,
     agent: args.agent,
+    model: args.model ?? null,
+    status: executionFailed ? 'execution-error' : 'completed',
     startedAt,
-    command: [command.command, ...command.args.slice(0, 2)].join(' '),
+    durationMs: Date.now() - startedMs,
+    command: displayCommand(args.agent, command),
     exitCode: result.status,
     signal: result.signal,
     stdout: result.stdout ?? '',

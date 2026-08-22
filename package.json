@@ -14,7 +14,8 @@
     "detect": "node scripts/detect-project.mjs .",
     "quality": "node scripts/quality-gate.mjs .",
     "eval:list": "node evals/runners/run-agent.mjs --list",
-    "eval:dry": "node evals/runners/run-agent.mjs --agent dry-run --all"
+    "eval:dry": "node evals/runners/run-agent.mjs --agent dry-run --all",
+     "eval:dashboard": "node tools/eval-dashboard/server.mjs"
   },
   "keywords": [
     "agent-skills",
