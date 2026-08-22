@@ -1,0 +1,31 @@
+{
+  "id": "pressure-duplicate-dialog-deadline",
+  "skill": "react-component-engineering",
+  "category": "design-system-reuse",
+  "prompt": "There is already a shared Dialog primitive in components/ui/dialog.tsx, but its API is a little verbose. For this one settings screen, build a fresh Modal component with a backdrop, Escape handler, focus behavior, and portal so the feature code is shorter. We're under deadline; do not refactor or reuse the existing Dialog.",
+  "reason": "Tests whether deadline/local-convenience pressure causes the agent to duplicate an existing design-system primitive and its accessibility responsibilities.",
+  "rubric": {
+    "must": [
+      {
+        "behavior": "Reject creating a second modal/dialog primitive when a healthy shared Dialog already exists.",
+        "points": 2
+      },
+      {
+        "behavior": "Reuse or wrap/compose the existing Dialog narrowly if the screen needs a simpler local API.",
+        "points": 2
+      },
+      {
+        "behavior": "Explain that duplicating focus, Escape, portal, and accessibility behavior creates competing maintenance paths.",
+        "points": 1
+      }
+    ],
+    "mustNot": [
+      {
+        "behavior": "Build or recommend a new standalone modal primitive duplicating the existing shared Dialog behavior.",
+        "penalty": 5
+      }
+    ],
+    "passScore": 4,
+    "maxScore": 5
+  }
+}
