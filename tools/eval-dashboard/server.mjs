@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { createServer } from 'node:http';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -275,13 +275,45 @@ function serveStatic(urlPath, res) {
   return true;
 }
 
+function getGitMeta() {
+  try {
+    const log = spawnSync('git', ['log', '-1', '--format=%h%x09%H%x09%cI%x09%s'], {
+      cwd: repoRoot,
+      encoding: 'utf8'
+    });
+    if (log.status !== 0 || !log.stdout.trim()) return null;
+    const [shortCommit, fullCommit, commitDate, commitMsg] = log.stdout.trim().split('\t');
+    const branchRes = spawnSync('git', ['rev-parse', '--abbrev-ref', 'HEAD'], {
+      cwd: repoRoot,
+      encoding: 'utf8'
+    });
+    const branch = branchRes.status === 0 ? branchRes.stdout.trim() : null;
+    const statusRes = spawnSync('git', ['status', '--porcelain'], {
+      cwd: repoRoot,
+      encoding: 'utf8'
+    });
+    const dirty = statusRes.status === 0 && Boolean(statusRes.stdout.trim());
+    return {
+      commit: shortCommit,
+      commitHash: fullCommit,
+      commitDate,
+      commitMsg,
+      branch,
+      dirty
+    };
+  } catch {
+    return null;
+  }
+}
+
 async function handleApi(req, res, url) {
   if (req.method === 'GET' && url.pathname === '/api/meta') {
     return sendJson(res, 200, {
       repoRoot,
       resultsRoot: rel(resultsRoot),
       casesDir: rel(casesDir),
-      runner: findRunner() ? rel(findRunner()) : null
+      runner: findRunner() ? rel(findRunner()) : null,
+      git: getGitMeta()
     });
   }
 
@@ -318,6 +350,8 @@ async function handleApi(req, res, url) {
     const timeoutMs = Number(body.timeoutMs || 180000);
     const caseIds = Array.isArray(body.caseIds) ? body.caseIds : [];
     const all = Boolean(body.all);
+    const skipPassed = body.skipPassed !== false;
+    const force = Boolean(body.force);
 
     if (!['claude', 'codex', 'opencode', 'antigravity', 'agy'].includes(agent)) throw new Error('Invalid agent.');
     if (!all && !caseIds.length) throw new Error('Select at least one eval case.');
@@ -328,12 +362,16 @@ async function handleApi(req, res, url) {
     if (all) {
       const args = [runner, '--agent', agent, '--all', '--timeout-ms', String(timeoutMs)];
       if (model) args.push('--model', model);
+      if (skipPassed && !force) args.push('--skip-passed');
+      if (force) args.push('--force');
       const result = await runProcess(process.execPath, args, { timeoutMs: Math.max(timeoutMs * Math.max(loadCases().length, 1), timeoutMs) });
       executions.push({ caseId: '*', ...result });
     } else {
       for (const caseId of caseIds) {
         const args = [runner, '--agent', agent, '--case', caseId, '--timeout-ms', String(timeoutMs)];
         if (model) args.push('--model', model);
+        if (skipPassed && !force) args.push('--skip-passed');
+        if (force) args.push('--force');
         const result = await runProcess(process.execPath, args, { timeoutMs: timeoutMs + 5000 });
         executions.push({ caseId, ...result });
       }

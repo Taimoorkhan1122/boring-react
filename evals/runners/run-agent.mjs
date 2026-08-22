@@ -17,6 +17,37 @@ function loadCases() {
     .sort((a, b) => a.id.localeCompare(b.id));
 }
 
+function getGitMeta() {
+  try {
+    const log = spawnSync('git', ['log', '-1', '--format=%h%x09%H%x09%cI%x09%s'], {
+      cwd: repoRoot,
+      encoding: 'utf8'
+    });
+    if (log.status !== 0 || !log.stdout.trim()) return null;
+    const [shortCommit, fullCommit, commitDate, commitMsg] = log.stdout.trim().split('\t');
+    const branchRes = spawnSync('git', ['rev-parse', '--abbrev-ref', 'HEAD'], {
+      cwd: repoRoot,
+      encoding: 'utf8'
+    });
+    const branch = branchRes.status === 0 ? branchRes.stdout.trim() : null;
+    const statusRes = spawnSync('git', ['status', '--porcelain'], {
+      cwd: repoRoot,
+      encoding: 'utf8'
+    });
+    const dirty = statusRes.status === 0 && Boolean(statusRes.stdout.trim());
+    return {
+      commit: shortCommit,
+      commitHash: fullCommit,
+      commitDate,
+      commitMsg,
+      branch,
+      dirty
+    };
+  } catch {
+    return null;
+  }
+}
+
 function parseArgs(argv) {
   const result = {
     agent: 'dry-run',
@@ -27,7 +58,10 @@ function parseArgs(argv) {
     model: null,
     baseline: false,
     cwd: null,
-    timeoutMs: 180000
+    timeoutMs: 180000,
+    skipPassed: false,
+    onlyMissing: false,
+    force: false
   };
 
   for (let i = 0; i < argv.length; i++) {
@@ -42,6 +76,8 @@ function parseArgs(argv) {
     else if (arg === '--baseline') result.baseline = true;
     else if (arg === '--cwd') result.cwd = argv[++i];
     else if (arg === '--timeout-ms') result.timeoutMs = Number(argv[++i]);
+    else if (arg === '--skip-passed' || arg === '--only-missing') result.skipPassed = true;
+    else if (arg === '--force') result.force = true;
   }
 
   return result;
@@ -159,7 +195,28 @@ function resolveCwd(args) {
   return dir;
 }
 
-function runCase(testCase, args) {
+function findExistingPassingResult(testCaseId, agent, variant, commit) {
+  const outDir = path.join(resultsRoot, variant === 'baseline' ? `${agent}-baseline` : agent);
+  if (!fs.existsSync(outDir)) return null;
+  const files = fs.readdirSync(outDir).filter((f) => f.startsWith(`${testCaseId}-`) && f.endsWith('.json'));
+  for (const f of files.reverse()) {
+    try {
+      const data = JSON.parse(fs.readFileSync(path.join(outDir, f), 'utf8'));
+      if (data.id === testCaseId && data.agent === agent && data.variant === variant) {
+        const commitMatches = commit ? (data.commit === commit || data.commitHash?.startsWith(commit)) : true;
+        if (commitMatches && data.exitCode === 0) {
+          const latestJ = Array.isArray(data.judgments) && data.judgments.length ? data.judgments[data.judgments.length - 1] : null;
+          if (!latestJ || latestJ.verdict?.pass !== false) {
+            return { file: path.join(outDir, f), data };
+          }
+        }
+      }
+    } catch {}
+  }
+  return null;
+}
+
+function runCase(testCase, args, gitMeta = getGitMeta()) {
   const variant = args.baseline ? 'baseline' : 'skill';
   const prompt = buildPrompt(testCase, { baseline: args.baseline });
   if (args.agent === 'dry-run') {
@@ -189,6 +246,12 @@ function runCase(testCase, args) {
     agent: args.agent,
     variant,
     model: resolveModel(args.agent, args.model),
+    commit: gitMeta?.commit ?? null,
+    commitHash: gitMeta?.commitHash ?? null,
+    commitDate: gitMeta?.commitDate ?? null,
+    commitMsg: gitMeta?.commitMsg ?? null,
+    branch: gitMeta?.branch ?? null,
+    dirty: gitMeta?.dirty ?? false,
     status: executionFailed ? 'execution-error' : 'completed',
     startedAt,
     durationMs: Date.now() - startedMs,
@@ -226,7 +289,19 @@ export async function main(argv = process.argv.slice(2)) {
     process.exitCode = 2;
     return;
   }
-  for (const testCase of selected) runCase(testCase, args);
+  const gitMeta = getGitMeta();
+  const variant = args.baseline ? 'baseline' : 'skill';
+
+  for (const testCase of selected) {
+    if (!args.force && (args.skipPassed || args.onlyMissing)) {
+      const existing = findExistingPassingResult(testCase.id, args.agent, variant, gitMeta?.commit);
+      if (existing) {
+        console.log(`${testCase.id}: [SKIPPED] already passed on commit ${gitMeta?.commit || 'current'} -> ${path.relative(repoRoot, existing.file)}`);
+        continue;
+      }
+    }
+    runCase(testCase, args, gitMeta);
+  }
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) await main();

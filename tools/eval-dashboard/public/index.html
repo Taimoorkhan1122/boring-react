@@ -76,7 +76,7 @@ main{padding:var(--s5) var(--s5) var(--s7);max-width:1680px;margin:0 auto}
   display:grid;grid-template-columns:minmax(260px,1.6fr) auto auto;
   gap:var(--s4);align-items:center;margin-bottom:var(--s3);
 }
-.filters{display:grid;grid-template-columns:repeat(5,minmax(110px,150px));gap:var(--s1)}
+.filters{display:grid;grid-template-columns:repeat(6,minmax(100px,150px));gap:var(--s1)}
 .view{display:flex;gap:var(--s2);align-items:center;justify-self:end}
 input,select,textarea{width:100%;background:#0e1217;color:var(--text);border:1px solid var(--line);border-radius:var(--radius-sm);padding:8px 10px}
 input:hover,select:hover{border-color:#3a4654}
@@ -185,11 +185,12 @@ textarea.code{min-height:420px;font-family:ui-monospace,SFMono-Regular,Menlo,mon
 @media(max-width:1240px){
   .controls{grid-template-columns:1fr auto;gap:var(--s3)}
   .view{grid-column:2;justify-self:end}
-  .filters{grid-column:1 / -1;grid-template-columns:repeat(5,minmax(0,1fr))}
+  .filters{grid-column:1 / -1;grid-template-columns:repeat(6,minmax(0,1fr))}
 }
 @media(max-width:900px){
   .metrics{grid-template-columns:1fr 1fr;gap:var(--s2)}
   .metric.lead{grid-column:1 / -1}
+  .filters{grid-column:1 / -1;grid-template-columns:repeat(3,minmax(0,1fr))}
   .statstrip{grid-column:1 / -1;flex-direction:row;flex-wrap:wrap;gap:var(--s5)}
   .statstrip .stat{flex-direction:row-reverse;gap:6px;justify-content:flex-end}
   .grid2{grid-template-columns:1fr}
@@ -259,6 +260,7 @@ textarea.code{min-height:420px;font-family:ui-monospace,SFMono-Regular,Menlo,mon
         <option value="with-skill">With skills</option>
         <option value="baseline">Baseline (no skills)</option>
       </select>
+      <select id="commitFilter" aria-label="Filter by commit/version"><option value="">All versions / commits</option></select>
       <select id="modelFilter" aria-label="Filter by model"><option value="">All models</option></select>
       <select id="caseFilter" aria-label="Filter by test case"><option value="">All test cases</option></select>
       <select id="timeFilter" aria-label="Filter by time">
@@ -271,6 +273,8 @@ textarea.code{min-height:420px;font-family:ui-monospace,SFMono-Regular,Menlo,mon
         <option value="case">Group by test case</option>
         <option value="agent">Group by agent</option>
         <option value="agent-variant">Group by agent & variant</option>
+        <option value="commit">Group by commit / version</option>
+        <option value="commit-agent">Group by commit & agent</option>
         <option value="variant">Group by variant (skill vs baseline)</option>
         <option value="model">Group by model</option>
         <option value="none">No grouping</option>
@@ -299,11 +303,14 @@ textarea.code{min-height:420px;font-family:ui-monospace,SFMono-Regular,Menlo,mon
   <div class="modal-head"><strong>Run evaluations</strong><button onclick="runDialog.close()">Close</button></div>
   <div class="modal-body">
     <div class="grid3">
-      <label>Agent<select id="runAgent"><option>claude</option><option>codex</option><option>opencode</option></select></label>
+      <label>Agent<select id="runAgent"><option>claude</option><option>codex</option><option>opencode</option><option>agy</option><option>antigravity</option></select></label>
       <label>Model (optional)<input id="runModel" placeholder="provider/model or CLI model id"></label>
       <label>Timeout per eval (ms)<input id="runTimeout" type="number" value="180000"></label>
     </div>
-    <div class="section"><label class="pick"><input type="checkbox" id="runAll"> Run all cases</label></div>
+    <div class="section" style="display:flex;flex-direction:column;gap:8px;">
+      <label class="pick"><input type="checkbox" id="runAll"> Run all cases</label>
+      <label class="pick" style="color:#d5e4ff;font-size:12.5px;"><input type="checkbox" id="runSkipPassed" checked> ⚡ Smart Skip: skip passing runs on current commit (<code id="runCurrentCommit" style="font-size:11px">HEAD</code>)</label>
+    </div>
     <div class="section"><h3>Cases</h3><div class="caselist" id="runCases"></div></div>
     <div class="actions"><button id="startRun" class="primary">Start run</button></div>
     <div class="section"><pre id="runOutput">No run started.</pre></div>
@@ -354,6 +361,16 @@ function variantOf(r) {
   if (r.variant === 'baseline' || r._file?.includes('-baseline') || r._file?.includes('/baseline') || r._file?.includes('baseline/')) return 'baseline';
   return 'with-skill';
 }
+function commitOf(r) {
+  return r.commit || (r.commitHash ? r.commitHash.slice(0, 7) : null) || 'unversioned';
+}
+function commitLabel(r) {
+  const c = commitOf(r);
+  if (c === 'unversioned') return 'Unversioned / Legacy runs';
+  const isHead = meta.git?.commit && (c === meta.git.commit || r.commitHash === meta.git.commitHash);
+  const msg = r.commitMsg ? ` (${r.commitMsg.slice(0, 45)})` : '';
+  return `${isHead ? 'HEAD ⭐ ' : ''}${c}${msg}`;
+}
 function modelOf(r) { return r.model || 'not recorded'; }
 function latestJudgment(r) { return Array.isArray(r.judgments) && r.judgments.length ? r.judgments[r.judgments.length-1] : null; }
 function scoreOf(r) {
@@ -403,8 +420,12 @@ async function refresh() {
   activeRetries = r.activeRetries || {};
   activeJudgments = r.activeJudgments || {};
   const tail = (p, n=2) => String(p||'').split('/').filter(Boolean).slice(-n).join('/') || '—';
-  $('repoMeta').textContent = `${tail(meta.repoRoot,1)} · ${tail(meta.resultsRoot)} · runner: ${meta.runner ? tail(meta.runner) : 'not found'}`;
-  $('repoMeta').title = `${meta.repoRoot} · ${meta.resultsRoot} · runner: ${meta.runner || 'not found'}`;
+  const gitStr = meta.git?.commit ? ` · git: ${meta.git.commit}${meta.git.dirty ? '*' : ''}` : '';
+  $('repoMeta').textContent = `${tail(meta.repoRoot,1)} · ${tail(meta.resultsRoot)} · runner: ${meta.runner ? tail(meta.runner) : 'not found'}${gitStr}`;
+  $('repoMeta').title = `${meta.repoRoot} · ${meta.resultsRoot} · runner: ${meta.runner || 'not found'}${gitStr}`;
+  if ($('runCurrentCommit') && meta.git?.commit) {
+    $('runCurrentCommit').textContent = `${meta.git.commit} (${meta.git.branch || 'HEAD'})`;
+  }
   fillFilters(); render(); renderRunCases();
   if (detailDialog.open && currentDetailFile) {
     window.openDetail(encodeURIComponent(currentDetailFile));
@@ -419,21 +440,52 @@ function fillFilters() {
   fillSelect('agentFilter', uniq(results.map(r=>r.agent)), $('agentFilter').value, 'All agents');
   fillSelect('modelFilter', uniq(results.map(modelOf)), $('modelFilter').value, 'All models');
   fillSelect('caseFilter', uniq(results.map(r=>r.id)), $('caseFilter').value, 'All test cases');
+
+  const commitSet = new Map();
+  if (meta.git?.commit) {
+    commitSet.set(meta.git.commit, `HEAD ⭐ ${meta.git.commit} (Current: ${meta.git.commitMsg ? meta.git.commitMsg.slice(0,35) : 'HEAD'})`);
+  }
+  for (const r of results) {
+    const c = commitOf(r);
+    if (!commitSet.has(c)) {
+      if (c === 'unversioned') {
+        commitSet.set('unversioned', 'Unversioned / legacy runs');
+      } else {
+        const msg = r.commitMsg ? ` (${r.commitMsg.slice(0,35)})` : '';
+        const d = r.commitDate ? ` · ${new Date(r.commitDate).toLocaleDateString()}` : '';
+        commitSet.set(c, `${c}${msg}${d}`);
+      }
+    }
+  }
+  const commitEl = $('commitFilter');
+  const curCommitVal = commitEl.value;
+  commitEl.innerHTML = '<option value="">All versions / commits</option>' + [...commitSet.entries()].map(([k, label]) => `<option value="${esc(k)}">${esc(label)}</option>`).join('');
+  commitEl.value = curCommitVal || '';
 }
 
 function filtered() {
   const q=$('search').value.trim().toLowerCase();
   const agent=$('agentFilter').value, variant=$('variantFilter').value, model=$('modelFilter').value, caseId=$('caseFilter').value;
+  const commit=$('commitFilter').value;
   const hours=Number($('timeFilter').value||0), cutoff=hours ? Date.now()-hours*3600e3 : 0;
   return results.filter(r=>{
     if(agent && r.agent!==agent) return false;
     if(variant && variantOf(r)!==variant) return false;
     if(model && modelOf(r)!==model) return false;
     if(caseId && r.id!==caseId) return false;
+    if(commit) {
+      if(commit==='unversioned') {
+        if(r.commit || r.commitHash) return false;
+      } else {
+        const c = commitOf(r);
+        if(c!==commit && r.commitHash!==commit && !r.commitHash?.startsWith(commit)) return false;
+      }
+    }
     if(cutoff && new Date(r.startedAt||r._mtime).getTime()<cutoff) return false;
     if(q) {
       const vText = variantOf(r) === 'baseline' ? 'baseline no skills' : 'with skill skills';
-      const hay=[r.id,r.skill,r.agent,modelOf(r),vText,r.stdout,r.stderr,r.reason].join('\n').toLowerCase();
+      const cText = [r.commit, r.commitMsg, r.branch].filter(Boolean).join(' ');
+      const hay=[r.id,r.skill,r.agent,modelOf(r),vText,cText,r.stdout,r.stderr,r.reason].join('\n').toLowerCase();
       if(!hay.includes(q)) return false;
     }
     return true;
@@ -470,6 +522,8 @@ function groupKey(r, key) {
   if(key==='agent') return r.agent || 'unknown agent';
   if(key==='agent-variant') return `${r.agent || 'unknown'} · ${variantOf(r) === 'baseline' ? 'Baseline (no skills)' : 'With skills'}`;
   if(key==='variant') return variantOf(r) === 'baseline' ? 'Baseline (no skills)' : 'With skills';
+  if(key==='commit') return commitLabel(r);
+  if(key==='commit-agent') return `${commitLabel(r)} · ${r.agent || 'unknown'}`;
   if(key==='model') return modelOf(r);
   return 'All results';
 }
@@ -502,7 +556,7 @@ function render() {
         </colgroup>
         <thead><tr>
           <th></th><th>Status</th><th>Case</th><th>Agent</th>
-          <th>Model</th><th>Score</th><th>Started</th>
+          <th>Model / Commit</th><th>Score</th><th>Started</th>
         </tr></thead>
         <tbody>${body}</tbody>
       </table>
@@ -514,6 +568,8 @@ function rowHtml(r) {
   const isRetrying = Boolean(activeRetries[r._file]);
   const isJudging = Boolean(activeJudgments[r._file]);
   const isBase = variantOf(r) === 'baseline';
+  const c = commitOf(r);
+  const isHead = meta.git?.commit && (c === meta.git.commit || r.commitHash === meta.git.commitHash);
   const s=statusOf(r), checked=selected.has(r._file)?'checked':'';
   const preview=stripAnsi(r.stdout||r.stderr||'').replace(/\s+/g,' ').slice(0,180);
   const open=`onclick="openDetail('${encodeURIComponent(r._file)}')"`;
@@ -538,7 +594,14 @@ function rowHtml(r) {
           : '<span class="tag-badge" style="font-size:10px;padding:1px 5px;background:#0d2318;color:#52d68a;border:1px solid #1a4f32;">with skill</span>'}
       </div>
     </td>
-    <td class="truncate" data-label="Model">${esc(modelOf(r))}</td>
+    <td class="truncate" data-label="Model / Commit">
+      <div>${esc(modelOf(r))}</div>
+      <div style="margin-top:3px;">
+        <span class="tag-badge" style="font-size:10px;padding:1px 5px;background:#131a24;color:${isHead?'#a5c6ff':'#8fa5c4'};border:1px solid ${isHead?'#2a4b7c':'#23354d'};" title="${esc(r.commitMsg ? `${r.commitMsg} (${r.commitDate||''})` : (r.commit ? `Commit: ${r.commit}` : 'Legacy run'))}">
+          ${isHead ? '⭐ ' : ''}${esc(c)}
+        </span>
+      </div>
+    </td>
     <td data-label="Score">${isJudging ? '<span class="chip" style="color:#9fc0ff;background:#152238;border-color:#2a436e">⚖️ Grading…</span>' : esc(scoreOf(r))}</td>
     <td class="small" data-label="Started">${esc(when(r.startedAt))}</td>
   </tr>`;
@@ -726,6 +789,7 @@ window.openDetail=(encoded)=>{
       <div class="section"><h3>Identity</h3><div class="kv">
         <div>Case</div><div>${esc(r.id)}</div><div>Skill</div><div>${esc(r.skill)}</div>
         <div>Variant</div><div><span class="tag-badge ${variantOf(r)==='baseline'?'missed':'met'}">${variantOf(r)==='baseline'?'Baseline (no skills)':'With skill'}</span></div>
+        <div>Commit</div><div><code>${esc(commitOf(r))}</code> ${r.commitMsg ? `<span class="small" style="color:var(--muted)"> · ${esc(r.commitMsg)}</span>` : ''}</div>
         <div>Agent</div><div>${esc(r.agent)}</div><div>Model</div><div>${esc(modelOf(r))}</div>
         <div>Score</div><div class="score">${esc(scoreOf(r))}</div>
       </div></div>
@@ -819,15 +883,16 @@ $('exportBtn').onclick=()=>{
   const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='eval-results-export.json'; a.click(); URL.revokeObjectURL(a.href);
 };
 $('selectVisible').onchange=(e)=>{ for(const r of filtered()) e.target.checked?selected.add(r._file):selected.delete(r._file); render(); };
-['search','agentFilter','variantFilter','modelFilter','caseFilter','timeFilter','groupBy'].forEach(id=>$(id).addEventListener(id==='search'?'input':'change',render));
+['search','agentFilter','variantFilter','commitFilter','modelFilter','caseFilter','timeFilter','groupBy'].forEach(id=>$(id).addEventListener(id==='search'?'input':'change',render));
 
 $('startRun').onclick=async()=>{
   const all=$('runAll').checked;
+  const skipPassed=$('runSkipPassed').checked;
   const caseIds=[...document.querySelectorAll('[data-run-case]:checked')].map(x=>x.value);
   $('runOutput').textContent='Running…';
   try{
     const out=await api('/api/run',{method:'POST',body:JSON.stringify({
-      agent:$('runAgent').value,model:$('runModel').value||null,timeoutMs:Number($('runTimeout').value),all,caseIds
+      agent:$('runAgent').value,model:$('runModel').value||null,timeoutMs:Number($('runTimeout').value),all,caseIds,skipPassed
     })});
     $('runOutput').textContent=JSON.stringify(out,null,2); await refresh();
   }catch(e){$('runOutput').textContent=e.stack||e.message}
