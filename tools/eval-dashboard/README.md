@@ -7,16 +7,17 @@ Local, dependency-free dashboard for the JSON results produced by `run-agent.mjs
 - Reads every `*.json` under `.eval-results/` with mtime-based in-memory caching
 - Human-readable result table, structured rubric criteria cards, and live log viewer
 - **Deterministic Content-Addressable Fingerprints (`evalFingerprint`)**: drift-free tracking that hashes skill files (`skillHash`) and test case definitions (`caseHash`), preventing false cache invalidations when unrelated repo files are committed
+- **Parallel Evaluation & Judging Execution**: run evaluations and LLM judging concurrently with configurable concurrency worker pools (`1`, `2`, `4`, `auto`) and system memory/CPU safety limits
 - **Smart Skip (True Caching)**: skips already-passing runs on identical content fingerprints without re-running unchanged evals
-- **Target Groups & Multi-Model Execution Matrix**: when multi-selecting runs across different models/agents/variants, automatically batches and runs them sequentially in their respective configurations
+- **Target Groups & Multi-Model Execution Matrix**: when multi-selecting runs across different models/agents/variants, automatically batches and runs them in parallel/sequential pools in their respective configurations
 - **Variant Selector**: run evaluations in **With skills** mode or isolated **Baseline (no skills)** control arm directly from the UI
 - **Task Drawer & Live Log Streaming**: header pulse indicator and slide-over drawer streaming live stdout/stderr logs from background runners and LLM judges
 - **Process Group Isolation & Leak Prevention**: spawns runners in detached POSIX process groups with tree termination (`SIGTERM`/`SIGKILL`) to eliminate orphaned background MCP processes
-- **Judgment Status Filter & URL State Sync**: filter by `all`, `judged`, `unjudged`, `passed`, or `failed` with two-way URL query parameter synchronization (`?q=`, `?agent=`, `?variant=`, `?commit=`, `?model=`, `?case=`, `?judge=`, `?time=`, `?groupBy=`)
+- **Judgment Status Filter & URL State Sync**: filter by `all`, `judged`, `unjudged`, `passed`, or `failed` with two-way URL query parameter synchronization (`?q=`, `?agent=`, `?variant=`, `?version=`, `?model=`, `?case=`, `?judge=`, `?time=`, `?groupBy=`)
 - Select one or many runs with bulk deletion, judgment, export, and grouped execution
 - Retry & replace failed runs in-place with live execution streaming
-- Configure agent, model, and timeout for new runs (Claude, Codex, OpenCode, Antigravity/AGY) with automatic provider prefix normalization (e.g. `opencode/big-pickle`)
-- Run an LLM judge (Claude, Codex, OpenCode, Antigravity/AGY) over selected results with real-time log streaming
+- Configure agent, model, timeout, and parallel workers for new runs (Claude, Codex, OpenCode, Antigravity/AGY) with automatic provider prefix normalization (e.g. `opencode/big-pickle`)
+- Run an LLM judge (Claude, Codex, OpenCode, Antigravity/AGY) in parallel over selected results with real-time log streaming
 - Preserves judge history in `result.judgments[]` with structured `must` and `mustNot` breakdown cards
 - Shows score/pass status from the latest judge result with high-visibility badge indicators
 - Edit eval case JSON directly in the UI

@@ -94,6 +94,36 @@ function getGitMeta() {
   }
 }
 
+export function getSystemConcurrencyLimit(requested = 'auto') {
+  if (requested === 'auto' || requested === undefined || requested === null || requested === '') {
+    const cpus = os.cpus()?.length || 2;
+    const freeMemMb = os.freemem() / (1024 * 1024);
+    // Budget approx 1024MB free memory per active agent worker
+    const memLimit = Math.max(1, Math.floor(freeMemMb / 1024));
+    const cpuLimit = Math.max(1, Math.floor(cpus / 2));
+    return Math.max(1, Math.min(4, Math.min(cpuLimit, memLimit)));
+  }
+  const n = Number(requested);
+  if (!Number.isFinite(n) || n < 1) return 1;
+  return Math.min(n, 16);
+}
+
+export async function asyncPool(limit, array, iteratorFn) {
+  const ret = [];
+  const executing = new Set();
+  for (const item of array) {
+    const p = Promise.resolve().then(() => iteratorFn(item));
+    ret.push(p);
+    executing.add(p);
+    const clean = () => executing.delete(p);
+    p.then(clean, clean);
+    if (executing.size >= limit) {
+      await Promise.race(executing);
+    }
+  }
+  return Promise.all(ret);
+}
+
 function parseArgs(argv) {
   const result = {
     agent: 'dry-run',
@@ -107,7 +137,8 @@ function parseArgs(argv) {
     timeoutMs: 180000,
     skipPassed: false,
     onlyMissing: false,
-    force: false
+    force: false,
+    concurrency: 1
   };
 
   for (let i = 0; i < argv.length; i++) {
@@ -122,6 +153,7 @@ function parseArgs(argv) {
     else if (arg === '--baseline') result.baseline = true;
     else if (arg === '--cwd') result.cwd = argv[++i];
     else if (arg === '--timeout-ms') result.timeoutMs = Number(argv[++i]);
+    else if (arg === '--concurrency' || arg === '-j') result.concurrency = argv[++i];
     else if (arg === '--skip-passed' || arg === '--only-missing') result.skipPassed = true;
     else if (arg === '--force') result.force = true;
   }
@@ -412,8 +444,14 @@ export async function main(argv = process.argv.slice(2)) {
   }
   const gitMeta = getGitMeta();
   const variant = args.baseline ? 'baseline' : 'skill';
+  const concurrency = getSystemConcurrencyLimit(args.concurrency);
 
-  for (const testCase of selected) {
+  if (selected.length > 1 && concurrency > 1) {
+    console.log(`Running ${selected.length} cases with concurrency=${concurrency} (agent: ${args.agent}, variant: ${variant})...`);
+  }
+
+  let completedCount = 0;
+  await asyncPool(concurrency, selected, async (testCase) => {
     const { evalFingerprint } = computeEvalFingerprint(testCase, { baseline: args.baseline });
     if (!args.force && (args.skipPassed || args.onlyMissing)) {
       const existing = findExistingPassingResult(testCase.id, args.agent, variant, {
@@ -422,13 +460,16 @@ export async function main(argv = process.argv.slice(2)) {
         model: args.model
       });
       if (existing) {
+        completedCount++;
         const reason = existing.matchType === 'fingerprint' ? `fingerprint ${evalFingerprint}` : `commit ${gitMeta?.commit || 'current'}`;
-        console.log(`${testCase.id}: [SKIPPED] already passed for ${reason} -> ${path.relative(repoRoot, existing.file)}`);
-        continue;
+        console.log(`[${completedCount}/${selected.length}] ${testCase.id}: [SKIPPED] already passed for ${reason} -> ${path.relative(repoRoot, existing.file)}`);
+        return;
       }
     }
-    await runCase(testCase, args, gitMeta);
-  }
+    const rec = await runCase(testCase, args, gitMeta);
+    completedCount++;
+    return rec;
+  });
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) await main();

@@ -2,6 +2,7 @@ import { createServer } from 'node:http';
 import { spawn, spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -11,8 +12,8 @@ const repoRoot = process.env.EVAL_REPO_ROOT
   : path.resolve(here, '../..');
 
 const resultsRoot = path.resolve(repoRoot, process.env.EVAL_RESULTS_DIR || '.eval-results');
-const casesDir = path.resolve(repoRoot, process.env.EVAL_CASES_DIR || 'evals/cases');
-const skillsDir = path.resolve(repoRoot, 'skills');
+const casesDir = path.join(repoRoot, process.env.EVAL_CASES_DIR || 'evals/cases');
+const skillsDir = path.join(repoRoot, 'skills');
 const publicDir = path.join(here, 'public');
 const port = Number(process.env.PORT || 4317);
 
@@ -50,6 +51,36 @@ function rel(file) {
 
 function uniq(arr) {
   return [...new Set(arr.filter(Boolean))];
+}
+
+function getSystemConcurrencyLimit(requested = 'auto') {
+  if (requested === 'auto' || requested === undefined || requested === null || requested === '') {
+    const cpus = os.cpus()?.length || 2;
+    const freeMemMb = os.freemem() / (1024 * 1024);
+    // Budget approx 1024MB free memory per active worker process
+    const memLimit = Math.max(1, Math.floor(freeMemMb / 1024));
+    const cpuLimit = Math.max(1, Math.floor(cpus / 2));
+    return Math.max(1, Math.min(4, Math.min(cpuLimit, memLimit)));
+  }
+  const n = Number(requested);
+  if (!Number.isFinite(n) || n < 1) return 1;
+  return Math.min(n, 16);
+}
+
+async function asyncPool(limit, array, iteratorFn) {
+  const ret = [];
+  const executing = new Set();
+  for (const item of array) {
+    const p = Promise.resolve().then(() => iteratorFn(item));
+    ret.push(p);
+    executing.add(p);
+    const clean = () => executing.delete(p);
+    p.then(clean, clean);
+    if (executing.size >= limit) {
+      await Promise.race(executing);
+    }
+  }
+  return Promise.all(ret);
 }
 
 function hashCase(testCase) {
@@ -516,6 +547,7 @@ async function handleApi(req, res, url) {
     const timeoutMs = Number(body.timeoutMs || 180000);
     const skipPassed = body.skipPassed !== false;
     const force = Boolean(body.force);
+    const concurrency = getSystemConcurrencyLimit(body.concurrency || 2);
 
     let rawBatches = Array.isArray(body.batches) ? body.batches : [];
     if (!rawBatches.length) {
@@ -533,8 +565,8 @@ async function handleApi(req, res, url) {
     const distinctAgents = uniq(rawBatches.map(b => b.agent));
     const taskId = 'run-' + Date.now();
     const taskTitle = rawBatches.length > 1
-      ? `Run ${totalCasesCount} case(s) across ${rawBatches.length} group(s)`
-      : (rawBatches[0].all ? 'Run all cases' : `Run ${rawBatches[0].caseIds?.length || 0} case(s)`) + ` (${rawBatches[0].agent} · ${rawBatches[0].isBaseline ? 'baseline' : 'with skills'})`;
+      ? `Run ${totalCasesCount} case(s) across ${rawBatches.length} group(s) (concurrency: ${concurrency})`
+      : (rawBatches[0].all ? 'Run all cases' : `Run ${rawBatches[0].caseIds?.length || 0} case(s)`) + ` (${rawBatches[0].agent} · ${rawBatches[0].isBaseline ? 'baseline' : 'with skills'} · j=${concurrency})`;
 
     createTask(taskId, {
       type: 'run',
@@ -545,6 +577,7 @@ async function handleApi(req, res, url) {
 
     const started = Date.now();
     const executions = [];
+    appendTaskOutput(taskId, `=== Starting eval execution: ${totalCasesCount} cases, concurrency=${concurrency} ===\n`, 'stdout');
 
     try {
       for (const batch of rawBatches) {
@@ -555,31 +588,36 @@ async function handleApi(req, res, url) {
         const all = Boolean(batch.all);
 
         if (all) {
-          const args = [runner, '--agent', agent, '--all', '--timeout-ms', String(timeoutMs)];
+          const args = [runner, '--agent', agent, '--all', '--timeout-ms', String(timeoutMs), '--concurrency', String(concurrency)];
           if (isBaseline) args.push('--baseline');
           if (model) args.push('--model', model);
           if (skipPassed && !force) args.push('--skip-passed');
           if (force) args.push('--force');
           const result = await runProcess(process.execPath, args, {
-            timeoutMs: Math.max(timeoutMs * Math.max(loadCases().length, 1), timeoutMs),
+            timeoutMs: Math.max(timeoutMs * Math.ceil(loadCases().length / concurrency), timeoutMs),
             onStdout: (chunk) => appendTaskOutput(taskId, chunk, 'stdout'),
             onStderr: (chunk) => appendTaskOutput(taskId, chunk, 'stderr')
           });
           executions.push({ batch: `${agent}:${isBaseline ? 'baseline' : 'skill'}`, caseId: '*', ...result });
         } else {
-          for (const caseId of caseIds) {
+          let completedInBatch = 0;
+          await asyncPool(concurrency, caseIds, async (caseId) => {
             const args = [runner, '--agent', agent, '--case', caseId, '--timeout-ms', String(timeoutMs)];
             if (isBaseline) args.push('--baseline');
             if (model) args.push('--model', model);
             if (skipPassed && !force) args.push('--skip-passed');
             if (force) args.push('--force');
+
+            appendTaskOutput(taskId, `[start] ${caseId} (${agent} · ${isBaseline ? 'baseline' : 'skill'})\n`, 'stdout');
             const result = await runProcess(process.execPath, args, {
               timeoutMs: timeoutMs + 5000,
               onStdout: (chunk) => appendTaskOutput(taskId, chunk, 'stdout'),
               onStderr: (chunk) => appendTaskOutput(taskId, chunk, 'stderr')
             });
+            completedInBatch++;
+            appendTaskOutput(taskId, `[done ${completedInBatch}/${caseIds.length}] ${caseId}: exit=${result.exitCode}\n`, result.exitCode === 0 ? 'stdout' : 'stderr');
             executions.push({ batch: `${agent}:${isBaseline ? 'baseline' : 'skill'}`, caseId, ...result });
-          }
+          });
         }
 
         if (model && fs.existsSync(resultsRoot)) {
@@ -609,25 +647,37 @@ async function handleApi(req, res, url) {
     const agent = body.agent;
     const model = body.model || null;
     const timeoutMs = Number(body.timeoutMs || 180000);
+    const concurrency = getSystemConcurrencyLimit(body.concurrency || 2);
 
     if (!files.length) throw new Error('Select at least one result.');
     if (!['claude', 'codex', 'opencode', 'antigravity', 'agy'].includes(agent)) throw new Error('Invalid judge agent.');
 
     const judged = [];
+    const parentTaskId = `judge-batch-${Date.now()}`;
+    createTask(parentTaskId, {
+      type: 'judge',
+      typeLabel: 'LLM Judge',
+      title: `Judge ${files.length} result(s) (concurrency: ${concurrency})`,
+      agent,
+      model
+    });
 
-    for (const relative of files) {
+    appendTaskOutput(parentTaskId, `=== Judging ${files.length} runs with ${agent} (concurrency: ${concurrency}) ===\n`, 'stdout');
+
+    let completedJudged = 0;
+    await asyncPool(concurrency, files, async (relative) => {
       const file = resultPathFromRelative(relative);
       const result = safeJsonParse(fs.readFileSync(file, 'utf8'));
       if (!result) {
         judged.push({ file: relative, ok: false, error: 'Invalid result JSON.' });
-        continue;
+        return;
       }
 
       const prompt = judgePrompt(result);
       const cmd = resolveJudgeCommand(agent, model, prompt);
+      const subTaskId = `judge-${Date.now()}-${path.basename(relative, '.json')}`;
 
-      const taskId = `judge-${Date.now()}-${path.basename(relative, '.json')}`;
-      createTask(taskId, {
+      createTask(subTaskId, {
         type: 'judge',
         typeLabel: 'LLM Judge',
         title: `Judge ${result.id}`,
@@ -646,18 +696,22 @@ async function handleApi(req, res, url) {
         stderr: ''
       });
 
+      appendTaskOutput(parentTaskId, `[start] Judging ${result.id} (${path.basename(relative)})\n`, 'stdout');
+
       try {
         const exec = await runProcess(cmd.command, cmd.args, {
           timeoutMs,
           onStdout: (chunk, full) => {
             const cur = activeJudgments.get(relative);
             if (cur) cur.stdout = full;
-            appendTaskOutput(taskId, chunk, 'stdout');
+            appendTaskOutput(subTaskId, chunk, 'stdout');
+            appendTaskOutput(parentTaskId, chunk, 'stdout');
           },
           onStderr: (chunk, full) => {
             const cur = activeJudgments.get(relative);
             if (cur) cur.stderr = full;
-            appendTaskOutput(taskId, chunk, 'stderr');
+            appendTaskOutput(subTaskId, chunk, 'stderr');
+            appendTaskOutput(parentTaskId, chunk, 'stderr');
           }
         });
         const parsed = exec.exitCode === 0 ? tryExtractJson(exec.stdout) : null;
@@ -678,14 +732,17 @@ async function handleApi(req, res, url) {
         result.judgments.push(judgment);
         writeJson(file, result);
         judged.push({ file: relative, ok: Boolean(parsed), judgment });
-        completeTask(taskId, { exitCode: exec.exitCode, timedOut: exec.timedOut });
+        completeTask(subTaskId, { exitCode: exec.exitCode, timedOut: exec.timedOut });
+        completedJudged++;
+        appendTaskOutput(parentTaskId, `[done ${completedJudged}/${files.length}] Judged ${result.id}: ${parsed ? (parsed.pass ? 'PASS' : 'FAIL') : 'PARSE ERROR'}\n`, 'stdout');
       } catch (err) {
-        completeTask(taskId, { exitCode: 1, error: err.message });
+        completeTask(subTaskId, { exitCode: 1, error: err.message });
       } finally {
         activeJudgments.delete(relative);
       }
-    }
+    });
 
+    completeTask(parentTaskId, { exitCode: judged.every((x) => x.ok) ? 0 : 1 });
     return sendJson(res, 200, { judged });
   }
 

@@ -417,6 +417,9 @@ textarea.code{min-height:420px;font-family:ui-monospace,SFMono-Regular,Menlo,mon
         <label>Model (optional)<input id="runModel" placeholder="provider/model or CLI model id"></label>
         <label>Timeout per eval (ms)<input id="runTimeout" type="number" value="180000"></label>
       </div>
+      <div style="margin-top:var(--s2);">
+        <label>Parallel workers (concurrency)<select id="runConcurrency"><option value="auto">Auto (System adaptive CPU & memory)</option><option value="1">1 (Sequential)</option><option value="2" selected>2 Parallel workers</option><option value="3">3 Parallel workers</option><option value="4">4 Parallel workers</option><option value="6">6 Parallel workers</option></select></label>
+      </div>
       <div class="section" style="display:flex;flex-direction:column;gap:8px;">
         <label class="pick"><input type="checkbox" id="runAll"> Run all cases</label>
         <label class="pick" style="color:#d5e4ff;font-size:12.5px;"><input type="checkbox" id="runSkipPassed" checked> ⚡ Smart Skip: skip passing runs matching content fingerprint (drift-free)</label>
@@ -441,10 +444,11 @@ textarea.code{min-height:420px;font-family:ui-monospace,SFMono-Regular,Menlo,mon
 <dialog id="judgeDialog">
   <div class="modal-head"><strong>LLM judge</strong><button onclick="judgeDialog.close()">Close</button></div>
   <div class="modal-body">
-    <div class="grid3">
+    <div class="grid4">
       <label>Judge agent<select id="judgeAgent"><option>claude</option><option>codex</option><option>opencode</option></select></label>
       <label>Judge model (optional)<input id="judgeModel" placeholder="model id"></label>
       <label>Timeout per result (ms)<input id="judgeTimeout" type="number" value="180000"></label>
+      <label>Parallel judges<select id="judgeConcurrency"><option value="auto">Auto (System adaptive)</option><option value="1">1 (Sequential)</option><option value="2" selected>2 Parallel</option><option value="3">3 Parallel</option><option value="4">4 Parallel</option></select></label>
     </div>
     <p class="small" style="margin:var(--s3) 0 0">The judge receives only the stored result, rubric, and reason. Its verdict is appended to <code>judgments[]</code> in the original result JSON.</p>
     <div class="actions"><button id="startJudge" class="primary">Judge selected</button></div>
@@ -1394,6 +1398,7 @@ window.addEventListener('popstate', () => {
 $('startRun').onclick=async()=>{
   const timeoutMs=Number($('runTimeout').value);
   const skipPassed=$('runSkipPassed').checked;
+  const concurrency=$('runConcurrency')?.value || 'auto';
   $('runOutput').textContent='Running…';
   try{
     let payload;
@@ -1413,7 +1418,7 @@ $('startRun').onclick=async()=>{
         }
       });
       if (!batches.length) throw new Error('No cases selected in the matrix to run.');
-      payload = { batches, timeoutMs, skipPassed };
+      payload = { batches, timeoutMs, skipPassed, concurrency };
     } else {
       const all=$('runAll').checked;
       const variant=$('runVariant').value;
@@ -1421,7 +1426,7 @@ $('startRun').onclick=async()=>{
       const caseIds=[...document.querySelectorAll('[data-run-case]:checked')].map(x=>x.value);
       if (!all && !caseIds.length) throw new Error('Select at least one eval case.');
       payload = {
-        agent:$('runAgent').value,variant,baseline,model:$('runModel').value||null,timeoutMs,all,caseIds,skipPassed
+        agent:$('runAgent').value,variant,baseline,model:$('runModel').value||null,timeoutMs,all,caseIds,skipPassed,concurrency
       };
     }
 
@@ -1435,11 +1440,12 @@ $('startJudge').onclick=async()=>{
   $('startJudge').disabled = true;
   $('startJudge').textContent = 'Judging in progress… ⚖️';
   $('judgeOutput').textContent='Starting evaluation…';
+  const concurrency = $('judgeConcurrency')?.value || 'auto';
   try{
     openTaskDrawer();
     setTimeout(refresh, 200);
     const out=await api('/api/judge',{method:'POST',body:JSON.stringify({
-      files:[...selected],agent:$('judgeAgent').value,model:$('judgeModel').value||null,timeoutMs:Number($('judgeTimeout').value)
+      files:[...selected],agent:$('judgeAgent').value,model:$('judgeModel').value||null,timeoutMs:Number($('judgeTimeout').value),concurrency
     })});
     $('judgeOutput').textContent=JSON.stringify(out,null,2);
     toast(`Completed judging ${out.judged?.length ?? selected.size} result(s)`);

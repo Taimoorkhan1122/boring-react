@@ -51,6 +51,20 @@ node evals/runners/run-agent.mjs --agent claude --case playwright-no-fixed-sleep
 
 Baseline runs are written to `.eval-results/<agent>-baseline/` and tagged `"variant": "baseline"`, so a skill run is never confused with its control.
 
+### Parallel Execution (`--concurrency` / `-j`)
+
+Run evaluations concurrently with system resource and memory limits:
+
+```bash
+# Run all cases with 4 parallel worker processes
+node evals/runners/run-agent.mjs --agent claude --all --concurrency 4
+
+# Run with system-adaptive concurrency (auto-detects CPU cores and free RAM)
+node evals/runners/run-agent.mjs --agent codex --all --concurrency auto
+```
+
+The runner monitors CPU cores and free RAM to prevent out-of-memory thrashing while maximizing throughput.
+
 ### Smart Skip (Deterministic Delta Caching)
 
 Pass `--skip-passed` (or `--only-missing`) to skip evaluating cases that already have a successful run on the current content fingerprint:
