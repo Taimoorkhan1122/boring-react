@@ -96,7 +96,10 @@ function casePathById(id) {
   return assertInside(casesDir, path.join(repoRoot, found._file));
 }
 
-function runProcess(command, args, { timeoutMs = 180000 } = {}) {
+const activeRetries = new Map();
+const activeJudgments = new Map();
+
+function runProcess(command, args, { timeoutMs = 180000, onStdout, onStderr } = {}) {
   return new Promise((resolve) => {
     const child = spawn(command, args, {
       cwd: repoRoot,
@@ -114,8 +117,16 @@ function runProcess(command, args, { timeoutMs = 180000 } = {}) {
       setTimeout(() => child.kill('SIGKILL'), 1500).unref();
     }, timeoutMs);
 
-    child.stdout.on('data', (chunk) => { stdout += chunk.toString(); });
-    child.stderr.on('data', (chunk) => { stderr += chunk.toString(); });
+    child.stdout.on('data', (chunk) => {
+      const text = chunk.toString();
+      stdout += text;
+      if (onStdout) onStdout(text, stdout);
+    });
+    child.stderr.on('data', (chunk) => {
+      const text = chunk.toString();
+      stderr += text;
+      if (onStderr) onStderr(text, stderr);
+    });
     child.on('error', (error) => {
       clearTimeout(timer);
       resolve({ exitCode: null, signal: null, stdout, stderr, error: error.message, timedOut });
@@ -275,7 +286,11 @@ async function handleApi(req, res, url) {
   }
 
   if (req.method === 'GET' && url.pathname === '/api/results') {
-    return sendJson(res, 200, { results: loadResults() });
+    return sendJson(res, 200, {
+      results: loadResults(),
+      activeRetries: Object.fromEntries(activeRetries),
+      activeJudgments: Object.fromEntries(activeJudgments)
+    });
   }
 
   if (req.method === 'GET' && url.pathname === '/api/cases') {
@@ -363,25 +378,50 @@ async function handleApi(req, res, url) {
 
       const prompt = judgePrompt(result);
       const cmd = resolveJudgeCommand(agent, model, prompt);
-      const exec = await runProcess(cmd.command, cmd.args, { timeoutMs });
-      const parsed = exec.exitCode === 0 ? tryExtractJson(exec.stdout) : null;
 
-      const judgment = {
-        judgedAt: new Date().toISOString(),
+      activeJudgments.set(relative, {
+        file: relative,
+        caseId: result.id,
         judgeAgent: agent,
         judgeModel: model,
-        exitCode: exec.exitCode,
-        signal: exec.signal,
-        timedOut: exec.timedOut,
-        rawStdout: exec.stdout,
-        rawStderr: exec.stderr,
-        ...(parsed ? { verdict: parsed } : { error: exec.error || 'Judge did not return valid JSON.' })
-      };
+        startedAt: new Date().toISOString(),
+        stdout: '',
+        stderr: ''
+      });
 
-      result.judgments = Array.isArray(result.judgments) ? result.judgments : [];
-      result.judgments.push(judgment);
-      writeJson(file, result);
-      judged.push({ file: relative, ok: Boolean(parsed), judgment });
+      try {
+        const exec = await runProcess(cmd.command, cmd.args, {
+          timeoutMs,
+          onStdout: (_, full) => {
+            const cur = activeJudgments.get(relative);
+            if (cur) cur.stdout = full;
+          },
+          onStderr: (_, full) => {
+            const cur = activeJudgments.get(relative);
+            if (cur) cur.stderr = full;
+          }
+        });
+        const parsed = exec.exitCode === 0 ? tryExtractJson(exec.stdout) : null;
+
+        const judgment = {
+          judgedAt: new Date().toISOString(),
+          judgeAgent: agent,
+          judgeModel: model,
+          exitCode: exec.exitCode,
+          signal: exec.signal,
+          timedOut: exec.timedOut,
+          rawStdout: exec.stdout,
+          rawStderr: exec.stderr,
+          ...(parsed ? { verdict: parsed } : { error: exec.error || 'Judge did not return valid JSON.' })
+        };
+
+        result.judgments = Array.isArray(result.judgments) ? result.judgments : [];
+        result.judgments.push(judgment);
+        writeJson(file, result);
+        judged.push({ file: relative, ok: Boolean(parsed), judgment });
+      } finally {
+        activeJudgments.delete(relative);
+      }
     }
 
     return sendJson(res, 200, { judged });
@@ -416,23 +456,47 @@ async function handleApi(req, res, url) {
     if (isBaseline) args.push('--baseline');
     if (result.model) args.push('--model', result.model);
 
-    const exec = await runProcess(process.execPath, args, { timeoutMs: timeoutMs + 5000 });
+    activeRetries.set(relative, {
+      file: relative,
+      caseId: result.id,
+      agent: result.agent,
+      model: result.model,
+      startedAt: new Date().toISOString(),
+      stdout: '',
+      stderr: ''
+    });
 
-    let oldAction = 'kept';
-    if (exec.exitCode === 0 && fs.existsSync(file)) {
-      if (body.archive) {
-        const archiveDir = path.join(resultsRoot, '.archive');
-        fs.mkdirSync(archiveDir, { recursive: true });
-        const archivePath = path.join(archiveDir, path.basename(file));
-        fs.renameSync(file, archivePath);
-        oldAction = 'archived';
-      } else {
-        fs.unlinkSync(file);
-        oldAction = 'deleted';
+    try {
+      const exec = await runProcess(process.execPath, args, {
+        timeoutMs: timeoutMs + 5000,
+        onStdout: (_, full) => {
+          const cur = activeRetries.get(relative);
+          if (cur) cur.stdout = full;
+        },
+        onStderr: (_, full) => {
+          const cur = activeRetries.get(relative);
+          if (cur) cur.stderr = full;
+        }
+      });
+
+      let oldAction = 'kept';
+      if (exec.exitCode === 0 && fs.existsSync(file)) {
+        if (body.archive) {
+          const archiveDir = path.join(resultsRoot, '.archive');
+          fs.mkdirSync(archiveDir, { recursive: true });
+          const archivePath = path.join(archiveDir, path.basename(file));
+          fs.renameSync(file, archivePath);
+          oldAction = 'archived';
+        } else {
+          fs.unlinkSync(file);
+          oldAction = 'deleted';
+        }
       }
-    }
 
-    return sendJson(res, 200, { ok: exec.exitCode === 0, oldAction, execution: exec });
+      return sendJson(res, 200, { ok: exec.exitCode === 0, oldAction, execution: exec });
+    } finally {
+      activeRetries.delete(relative);
+    }
   }
 
   if (req.method === 'POST' && url.pathname === '/api/results/delete') {

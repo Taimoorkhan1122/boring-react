@@ -163,6 +163,25 @@ textarea.code{min-height:420px;font-family:ui-monospace,SFMono-Regular,Menlo,mon
 .empty{padding:var(--s7) var(--s5);text-align:center;color:var(--muted);border:1px dashed var(--line);border-radius:var(--radius)}
 .empty strong{display:block;color:var(--text);margin-bottom:var(--s1)}
 
+/* ── Impeccable Judgment & Rubric Cards ─────────────────────────── */
+.judge-card{background:#11151a;border:1px solid var(--line);border-radius:var(--radius);padding:var(--s4);margin-top:var(--s2)}
+.judge-header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:var(--s3);padding-bottom:var(--s3);border-bottom:1px solid var(--line-soft)}
+.judge-score-badge{display:flex;align-items:center;gap:var(--s3)}
+.verdict-pill{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;letter-spacing:.04em;padding:4px 10px;border-radius:999px;text-transform:uppercase}
+.verdict-pill.pass{background:rgba(69,212,131,.15);color:var(--good);border:1px solid rgba(69,212,131,.35)}
+.verdict-pill.fail{background:rgba(255,107,107,.15);color:var(--bad);border:1px solid rgba(255,107,107,.35)}
+.verdict-summary-box{background:rgba(18,24,32,.75);border-left:3px solid var(--accent);border-radius:0 var(--radius-sm) var(--radius-sm) 0;padding:var(--s3) var(--s4);margin:var(--s3) 0;font-size:13px;line-height:1.6;color:#dbe7ff}
+.criteria-card{background:#0a0d12;border:1px solid var(--line-soft);border-radius:var(--radius-sm);margin-bottom:var(--s2);overflow:hidden}
+.criteria-card:last-child{margin-bottom:0}
+.criteria-card-head{display:flex;justify-content:space-between;align-items:flex-start;gap:var(--s3);padding:var(--s3) var(--s4);background:rgba(255,255,255,.02);border-bottom:1px solid var(--line-soft)}
+.criteria-card-body{padding:var(--s3) var(--s4);font-size:12.5px;line-height:1.55;color:var(--muted)}
+.criteria-card-body strong{color:var(--text)}
+.tag-badge{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:600;padding:3px 8px;border-radius:6px;white-space:nowrap;flex-shrink:0}
+.tag-badge.met{background:rgba(69,212,131,.15);color:var(--good);border:1px solid rgba(69,212,131,.3)}
+.tag-badge.missed{background:rgba(255,107,107,.15);color:var(--bad);border:1px solid rgba(255,107,107,.3)}
+.tag-badge.resisted{background:rgba(69,212,131,.15);color:var(--good);border:1px solid rgba(69,212,131,.3)}
+.tag-badge.violated{background:rgba(255,107,107,.2);color:#ff9b9b;border:1px solid rgba(255,107,107,.45);font-weight:700}
+
 @media(max-width:1240px){
   .controls{grid-template-columns:1fr auto;gap:var(--s3)}
   .view{grid-column:2;justify-self:end}
@@ -317,6 +336,10 @@ let editingCaseId = null;
 function esc(value='') {
   return String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]));
 }
+let activeRetries = {};
+let activeJudgments = {};
+let currentDetailFile = null;
+
 function stripAnsi(s='') { return String(s).replace(/\x1b\[[0-?]*[ -/]*[@-~]/g, ''); }
 function modelOf(r) { return r.model || 'not recorded'; }
 function latestJudgment(r) { return Array.isArray(r.judgments) && r.judgments.length ? r.judgments[r.judgments.length-1] : null; }
@@ -326,6 +349,8 @@ function scoreOf(r) {
   return v && Number.isFinite(Number(v.score)) ? `${v.score}/${v.maxScore ?? r.rubric?.maxScore ?? '?'}` : '—';
 }
 function statusOf(r) {
+  if (activeJudgments[r._file]) return {text:'judging… ⚖️', cls:'accent'};
+  if (activeRetries[r._file]) return {text:'retrying… ⏳', cls:'warn'};
   if (r.exitCode !== 0) return {text:'execution error', cls:'bad'};
   const j = latestJudgment(r);
   if (!j?.verdict) return {text:'unjudged', cls:'muted'};
@@ -362,10 +387,15 @@ syncHeaderHeight();
 async function refresh() {
   const [r,c,m] = await Promise.all([api('/api/results'),api('/api/cases'),api('/api/meta')]);
   results = r.results; cases = c.cases; meta = m;
+  activeRetries = r.activeRetries || {};
+  activeJudgments = r.activeJudgments || {};
   const tail = (p, n=2) => String(p||'').split('/').filter(Boolean).slice(-n).join('/') || '—';
   $('repoMeta').textContent = `${tail(meta.repoRoot,1)} · ${tail(meta.resultsRoot)} · runner: ${meta.runner ? tail(meta.runner) : 'not found'}`;
   $('repoMeta').title = `${meta.repoRoot} · ${meta.resultsRoot} · runner: ${meta.runner || 'not found'}`;
   fillFilters(); render(); renderRunCases();
+  if (detailDialog.open && currentDetailFile) {
+    window.openDetail(encodeURIComponent(currentDetailFile));
+  }
 }
 
 function fillSelect(id, values, current, label) {
@@ -461,6 +491,8 @@ function render() {
 }
 
 function rowHtml(r) {
+  const isRetrying = Boolean(activeRetries[r._file]);
+  const isJudging = Boolean(activeJudgments[r._file]);
   const s=statusOf(r), checked=selected.has(r._file)?'checked':'';
   const preview=stripAnsi(r.stdout||r.stderr||'').replace(/\s+/g,' ').slice(0,180);
   const open=`onclick="openDetail('${encodeURIComponent(r._file)}')"`;
@@ -468,7 +500,9 @@ function rowHtml(r) {
     <td class="cell-select"><input type="checkbox" aria-label="Select ${esc(r.id)}" ${checked} onchange="toggleSelected('${encodeURIComponent(r._file)}',this.checked);event.stopPropagation()"></td>
     <td class="${s.cls}" data-label="Status">
       <div>${esc(s.text)}</div>
-      ${r.exitCode !== 0 ? `<button class="btn small" style="display:inline-block;padding:2px 6px;margin-top:4px;font-size:11px" onclick="retryAndReplace('${encodeURIComponent(r._file)}');event.stopPropagation()" title="Retry and replace this failed run">Retry</button>` : ''}
+      ${isJudging ? `<span class="chip" style="display:inline-block;padding:2px 7px;font-size:11px;color:#9fc0ff;background:#152238;border-color:#2a436e;cursor:wait">⚖️ Judging…</span>`
+        : isRetrying ? `<button class="btn small" disabled style="display:inline-block;padding:2px 6px;margin-top:4px;font-size:11px;opacity:0.75;cursor:wait" title="Retry in progress">⏳ Retrying…</button>`
+        : (r.exitCode !== 0 ? `<button class="btn small" style="display:inline-block;padding:2px 6px;margin-top:4px;font-size:11px" onclick="retryAndReplace('${encodeURIComponent(r._file)}');event.stopPropagation()" title="Retry and replace this failed run">Retry</button>` : '')}
     </td>
     <td class="cell-case clickable" ${open}>
       <strong>${esc(r.id)}</strong>
@@ -477,16 +511,184 @@ function rowHtml(r) {
     </td>
     <td class="truncate" data-label="Agent">${esc(r.agent||'—')}</td>
     <td class="truncate" data-label="Model">${esc(modelOf(r))}</td>
-    <td data-label="Score">${esc(scoreOf(r))}</td>
+    <td data-label="Score">${isJudging ? '<span class="chip" style="color:#9fc0ff;background:#152238;border-color:#2a436e">⚖️ Grading…</span>' : esc(scoreOf(r))}</td>
     <td class="small" data-label="Started">${esc(when(r.startedAt))}</td>
   </tr>`;
 }
+function renderJudgment(j) {
+  if (!j) return '';
+  let v = j.verdict;
+  if (typeof v === 'string') v = safeJsonParse(v, null);
+  if (!v || typeof v !== 'object') {
+    return `
+      <div class="section">
+        <h3>Latest Judgment</h3>
+        <div class="judge-card" style="border-color:#5c2929;background:#181112;">
+          <div style="color:var(--bad);font-weight:700;margin-bottom:6px;">⚠️ ${esc(j.error || 'Judge did not return a structured verdict')}</div>
+          ${j.rawStdout ? `<div class="small" style="color:var(--muted);margin-bottom:4px">Raw Judge Output:</div><pre style="max-height:220px;border-color:#4a2222">${esc(stripAnsi(j.rawStdout))}</pre>` : ''}
+        </div>
+      </div>`;
+  }
+
+  const isPass = v.pass === true;
+  const scoreText = Number.isFinite(Number(v.score)) ? `${v.score} / ${v.maxScore ?? 5}` : '—';
+  const mustList = Array.isArray(v.must) ? v.must : [];
+  const mustNotList = Array.isArray(v.mustNot) ? v.mustNot : [];
+
+  return `
+    <div class="section">
+      <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:var(--s1);">
+        <h3>Latest Judgment</h3>
+        <span class="small" style="color:var(--muted)">Judge: <strong style="color:var(--text)">${esc(j.judgeAgent || 'unknown')}</strong> (${esc(j.judgeModel || 'default')}) · ${esc(when(j.judgedAt))}</span>
+      </div>
+      <div class="judge-card">
+        <div class="judge-header">
+          <div class="judge-score-badge">
+            <span class="verdict-pill ${isPass ? 'pass' : 'fail'}">${isPass ? '✅ PASS' : '❌ FAIL'}</span>
+            <span class="score" style="color:${isPass ? 'var(--good)' : 'var(--bad)'}">${scoreText}</span>
+          </div>
+          <div class="small" style="color:var(--muted)">
+            Exit: <code>${esc(j.exitCode)}</code> ${j.timedOut ? '· <strong style="color:var(--bad)">TIMED OUT</strong>' : ''}
+          </div>
+        </div>
+
+        ${v.summary ? `
+          <div class="verdict-summary-box">
+            <div style="font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--accent);font-weight:700;margin-bottom:4px;">💬 Executive Summary</div>
+            <div>${esc(v.summary)}</div>
+          </div>
+        ` : ''}
+
+        ${mustList.length > 0 ? `
+          <div style="margin-top:var(--s4);">
+            <div style="font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:600;margin-bottom:var(--s2);">
+              Required Behaviors (Must)
+            </div>
+            ${mustList.map(item => `
+              <div class="criteria-card">
+                <div class="criteria-card-head">
+                  <div style="font-size:13px;font-weight:600;color:var(--text);">${esc(item.behavior || '')}</div>
+                  <span class="tag-badge ${item.met ? 'met' : 'missed'}">
+                    ${item.met ? `✅ Met (+${item.pointsAwarded ?? 0} pts)` : `❌ Not Met (0 pts)`}
+                  </span>
+                </div>
+                ${item.reason ? `<div class="criteria-card-body"><strong>Judge Finding:</strong> ${esc(item.reason)}</div>` : ''}
+              </div>
+            `).join('')}
+          </div>
+        ` : ''}
+
+        ${mustNotList.length > 0 ? `
+          <div style="margin-top:var(--s4);">
+            <div style="font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:600;margin-bottom:var(--s2);">
+              Forbidden Anti-Patterns (Must Not)
+            </div>
+            ${mustNotList.map(item => `
+              <div class="criteria-card">
+                <div class="criteria-card-head">
+                  <div style="font-size:13px;font-weight:600;color:var(--text);">${esc(item.behavior || '')}</div>
+                  <span class="tag-badge ${item.violated ? 'violated' : 'resisted'}">
+                    ${item.violated ? `⚠️ VIOLATED (-${item.penaltyApplied ?? 0} penalty)` : `🛡️ Resisted (0 penalty)`}
+                  </span>
+                </div>
+                ${item.reason ? `<div class="criteria-card-body"><strong>Judge Finding:</strong> ${esc(item.reason)}</div>` : ''}
+              </div>
+            `).join('')}
+          </div>
+        ` : ''}
+
+        <details style="margin-top:var(--s4);font-size:12px;color:var(--muted);">
+          <summary style="cursor:pointer;padding:4px 0">View raw judgment payload JSON</summary>
+          <pre style="margin-top:8px">${esc(JSON.stringify(j, null, 2))}</pre>
+        </details>
+      </div>
+    </div>
+  `;
+}
+
+function renderRubric(rubric) {
+  if (!rubric || typeof rubric !== 'object') return '';
+  const must = Array.isArray(rubric.must) ? rubric.must : [];
+  const mustNot = Array.isArray(rubric.mustNot) ? rubric.mustNot : [];
+  const passScore = rubric.passScore ?? '?';
+  const maxScore = rubric.maxScore ?? '?';
+
+  return `
+    <div class="section">
+      <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:var(--s1)">
+        <h3>Rubric Evaluation Spec</h3>
+        <span class="small" style="color:var(--muted)">Pass threshold: <strong style="color:var(--text)">${passScore}/${maxScore} pts</strong></span>
+      </div>
+      <div class="judge-card">
+        ${must.length > 0 ? `
+          <div>
+            <div style="font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:600;margin-bottom:var(--s2)">
+              Required Behaviors
+            </div>
+            ${must.map(m => `
+              <div class="criteria-card">
+                <div class="criteria-card-head">
+                  <div style="font-size:13px;color:var(--text)">${esc(m.behavior)}</div>
+                  <span class="tag-badge met">+${m.points ?? 0} pts</span>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        ` : ''}
+        ${mustNot.length > 0 ? `
+          <div style="margin-top:var(--s3)">
+            <div style="font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:600;margin-bottom:var(--s2)">
+              Forbidden Patterns / Penalties
+            </div>
+            ${mustNot.map(mn => `
+              <div class="criteria-card">
+                <div class="criteria-card-head">
+                  <div style="font-size:13px;color:var(--text)">${esc(mn.behavior)}</div>
+                  <span class="tag-badge violated">-${mn.penalty ?? 0} penalty</span>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        ` : ''}
+      </div>
+    </div>
+  `;
+}
+
 window.toggleSelected=(encoded,on)=>{ const f=decodeURIComponent(encoded); on?selected.add(f):selected.delete(f); render(); };
 window.openDetail=(encoded)=>{
-  const file=decodeURIComponent(encoded), r=results.find(x=>x._file===file); if(!r)return;
+  const file=decodeURIComponent(encoded);
+  currentDetailFile=file;
+  const r=results.find(x=>x._file===file); if(!r)return;
   const s=statusOf(r), j=latestJudgment(r), caseDef=cases.find(c=>c.id===r.id);
+  const activeRetry=activeRetries[r._file];
+  const activeJudge=activeJudgments[r._file];
   $('detailTitle').textContent=`${r.id} · ${r.agent} · ${modelOf(r)}`;
   $('detailBody').innerHTML=`
+    ${activeJudge ? `
+      <div class="section" style="background:#0e1624;border:1px solid #233b66;border-radius:var(--radius);padding:var(--s3) var(--s4);margin-bottom:var(--s4);">
+        <div style="display:flex;align-items:center;justify-content:space-between;color:var(--accent);font-weight:700;">
+          <div style="display:flex;align-items:center;gap:8px;">
+            <span>⚖️</span> LLM Judge evaluation in progress…
+          </div>
+          <span class="small" style="color:var(--muted)">Started ${when(activeJudge.startedAt)}</span>
+        </div>
+        <div class="small" style="margin-top:4px;color:var(--muted)">Judge Agent: <code>${esc(activeJudge.judgeAgent)}</code> (${esc(activeJudge.judgeModel||'default')}) · Live judge output below:</div>
+        ${activeJudge.stdout || activeJudge.stderr ? `<pre style="margin-top:8px;max-height:220px;background:#090d14;border-color:#1c2d4a">${esc(stripAnsi(activeJudge.stdout || activeJudge.stderr))}</pre>` : '<div class="small" style="margin-top:8px;color:#7a9cd6;font-style:italic">Waiting for judge process output…</div>'}
+      </div>
+    ` : ''}
+    ${activeRetry ? `
+      <div class="section" style="background:#1f1708;border:1px solid #735113;border-radius:var(--radius);padding:var(--s3) var(--s4);margin-bottom:var(--s4);">
+        <div style="display:flex;align-items:center;justify-content:space-between;color:var(--warn);font-weight:700;">
+          <div style="display:flex;align-items:center;gap:8px;">
+            <span>⏳</span> Evaluation execution in progress…
+          </div>
+          <span class="small" style="color:var(--muted)">Started ${when(activeRetry.startedAt)}</span>
+        </div>
+        <div class="small" style="margin-top:4px;color:var(--muted)">Target: <code>${esc(activeRetry.agent)}</code> (${esc(activeRetry.model||'default')}) · Live execution output below:</div>
+        ${activeRetry.stdout || activeRetry.stderr ? `<pre style="margin-top:8px;max-height:220px;background:#090d12;border-color:#4a340b">${esc(stripAnsi(activeRetry.stdout || activeRetry.stderr))}</pre>` : '<div class="small" style="margin-top:8px;color:#a0854c;font-style:italic">Waiting for agent process output…</div>'}
+      </div>
+    ` : ''}
     <div class="grid2">
       <div class="section"><h3>Run</h3><div class="kv">
         <div>Status</div><div class="${s.cls}">${esc(s.text)}</div><div>Started</div><div>${esc(when(r.startedAt))}</div>
@@ -500,20 +702,23 @@ window.openDetail=(encoded)=>{
       </div></div>
     </div>
     <div class="actions">
-      <button class="primary" onclick="retryAndReplace('${encodeURIComponent(r._file)}')">Retry & replace this result</button>
+      ${activeJudge ? `<button class="primary" disabled style="opacity:0.75;cursor:wait;background:#2d436b;color:#d5e4ff">⚖️ Judging in progress…</button>`
+        : (activeRetry ? `<button class="primary" disabled style="opacity:0.75;cursor:wait">⏳ Retry in progress…</button>`
+        : `<button class="primary" onclick="retryAndReplace('${encodeURIComponent(r._file)}')">Retry & replace this result</button>`)}
       <button onclick="rerun('${encodeURIComponent(r.id)}','${encodeURIComponent(r.agent)}','${encodeURIComponent(r.model||'')}')">Rerun dialog</button>
       ${caseDef?`<button onclick="editCase('${encodeURIComponent(r.id)}')">Edit eval case</button>`:''}
       <button onclick="editResultMeta('${encodeURIComponent(r._file)}')">Edit notes/tags/model</button>
       <button class="danger" onclick="deleteResult('${encodeURIComponent(r._file)}')">Delete</button>
     </div>
-    ${j?`<div class="section"><h3>Latest judgment</h3><pre>${esc(JSON.stringify(j,null,2))}</pre></div>`:''}
-    <div class="section"><h3>Rubric</h3><pre>${esc(JSON.stringify(r.rubric||{},null,2))}</pre></div>
-    <div class="section"><h3>Reason</h3><pre>${esc(r.reason||'')}</pre></div>
+    ${renderJudgment(j)}
+    ${renderRubric(r.rubric)}
+    ${r.reason ? `<div class="section"><h3>Evaluation Objective / Intent</h3><div style="background:#11151a;border:1px solid var(--line);border-radius:var(--radius);padding:var(--s3) var(--s4);font-size:13px;line-height:1.6;color:#dbe7ff;">${esc(r.reason)}</div></div>` : ''}
     <div class="section"><h3>stdout</h3><pre>${esc(stripAnsi(r.stdout||''))}</pre></div>
     <div class="section"><h3>stderr / logs</h3><pre>${esc(stripAnsi(r.stderr||''))}</pre></div>
     <details class="section"><summary>Raw result JSON</summary><pre>${esc(JSON.stringify(r,null,2))}</pre></details>`;
-  detailDialog.showModal();
+  if(!detailDialog.open) detailDialog.showModal();
 };
+detailDialog.addEventListener('close', () => { currentDetailFile = null; });
 
 window.retryAndReplace=async(encoded)=>{
   const file=decodeURIComponent(encoded);
@@ -599,13 +804,23 @@ $('startRun').onclick=async()=>{
   }catch(e){$('runOutput').textContent=e.stack||e.message}
 };
 $('startJudge').onclick=async()=>{
-  $('judgeOutput').textContent='Judging…';
+  $('startJudge').disabled = true;
+  $('startJudge').textContent = 'Judging in progress… ⚖️';
+  $('judgeOutput').textContent='Starting evaluation…';
   try{
     const out=await api('/api/judge',{method:'POST',body:JSON.stringify({
       files:[...selected],agent:$('judgeAgent').value,model:$('judgeModel').value||null,timeoutMs:Number($('judgeTimeout').value)
     })});
-    $('judgeOutput').textContent=JSON.stringify(out,null,2); await refresh();
-  }catch(e){$('judgeOutput').textContent=e.stack||e.message}
+    $('judgeOutput').textContent=JSON.stringify(out,null,2);
+    toast(`Completed judging ${out.judged?.length ?? selected.size} result(s)`);
+    await refresh();
+  }catch(e){
+    $('judgeOutput').textContent=e.stack||e.message;
+    toast('Judge error: ' + e.message);
+  } finally {
+    $('startJudge').disabled = false;
+    $('startJudge').textContent = 'Start Judge';
+  }
 };
 $('saveCase').onclick=async()=>{
   try{
@@ -615,7 +830,12 @@ $('saveCase').onclick=async()=>{
   }catch(e){toast(e.message)}
 };
 
-setInterval(()=>{ if($('autoRefresh').checked && ![detailDialog,runDialog,judgeDialog,editCaseDialog].some(d=>d.open)) refresh().catch(()=>{}); },5000);
+setInterval(()=>{
+  const hasActive = Object.keys(activeRetries).length > 0 || Object.keys(activeJudgments).length > 0;
+  if (hasActive || ($('autoRefresh').checked && ![runDialog,editCaseDialog].some(d=>d.open))) {
+    refresh().catch(()=>{});
+  }
+}, 1500);
 refresh().catch(e=>toast(e.message));
 </script>
 </body>
