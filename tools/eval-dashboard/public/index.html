@@ -301,6 +301,7 @@ textarea.code{min-height:420px;font-family:ui-monospace,SFMono-Regular,Menlo,mon
     <button id="exportBtn">Export selected</button>
     <button id="deleteBtn" class="danger">Delete selected</button>
     <button id="judgeBtn">Judge selected</button>
+    <button id="runSelectedBtn" class="primary">Run selected</button>
     <button id="runBtn" class="primary">Run evals</button>
   </div>
 </header>
@@ -375,7 +376,16 @@ textarea.code{min-height:420px;font-family:ui-monospace,SFMono-Regular,Menlo,mon
       <label class="pick"><input type="checkbox" id="runAll"> Run all cases</label>
       <label class="pick" style="color:#d5e4ff;font-size:12.5px;"><input type="checkbox" id="runSkipPassed" checked> ⚡ Smart Skip: skip passing runs on current commit (<code id="runCurrentCommit" style="font-size:11px">HEAD</code>)</label>
     </div>
-    <div class="section"><h3>Cases</h3><div class="caselist" id="runCases"></div></div>
+    <div class="section">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:var(--s2)">
+        <h3 style="margin:0">Cases</h3>
+        <div class="small">
+          <a href="#" onclick="selectAllRunCases(true);return false;" style="color:var(--accent);margin-right:10px;text-decoration:none;font-weight:600">Select all</a>
+          <a href="#" onclick="selectAllRunCases(false);return false;" style="color:var(--muted);text-decoration:none">Clear all</a>
+        </div>
+      </div>
+      <div class="caselist" id="runCases"></div>
+    </div>
     <div class="actions"><button id="startRun" class="primary">Start run</button></div>
     <div class="section"><pre id="runOutput">No run started.</pre></div>
   </div>
@@ -1157,6 +1167,11 @@ function renderRunCases(){
   $('runCases').innerHTML=cases.map(c=>`<label><input data-run-case type="checkbox" value="${esc(c.id)}"> <strong>${esc(c.id)}</strong> <span class="small">${esc(c.skill||'')} · ${esc(c.category||'')}</span></label>`).join('');
 }
 
+window.selectAllRunCases=(checked=true)=>{
+  document.querySelectorAll('[data-run-case]').forEach(x=>x.checked=checked);
+  if(checked) $('runAll').checked=false;
+};
+
 $('taskDrawerBtn').onclick=()=>openTaskDrawer();
 $('closeDrawerBtn').onclick=()=>closeTaskDrawer();
 $('taskDrawerBackdrop').onclick=()=>closeTaskDrawer();
@@ -1172,7 +1187,26 @@ $('deleteBtn').onclick=async()=>{
     await refresh();
   }catch(e){toast(e.message)}
 };
-$('runBtn').onclick=()=>runDialog.showModal();
+$('runSelectedBtn').onclick=()=>{
+  if(!selected.size) return toast('Select result(s) first');
+  const selectedRecords=results.filter(r=>selected.has(r._file));
+  const targetCaseIds=new Set(selectedRecords.map(r=>r.id));
+  runDialog.showModal();
+  $('runAll').checked=false;
+  document.querySelectorAll('[data-run-case]').forEach(x=>{
+    x.checked=targetCaseIds.has(x.value);
+  });
+  const agents=uniq(selectedRecords.map(r=>r.agent).filter(Boolean));
+  if(agents.length===1) $('runAgent').value=agents[0];
+  const models=uniq(selectedRecords.map(r=>r.model).filter(Boolean));
+  if(models.length===1) $('runModel').value=models[0];
+};
+$('runBtn').onclick=()=>{
+  runDialog.showModal();
+  if(!selected.size) {
+    $('runAll').checked=true;
+  }
+};
 $('judgeBtn').onclick=()=>{ if(!selected.size)return toast('Select result(s) first'); judgeDialog.showModal(); };
 $('exportBtn').onclick=()=>{
   const data=results.filter(r=>selected.has(r._file)); if(!data.length)return toast('Select result(s) first');
