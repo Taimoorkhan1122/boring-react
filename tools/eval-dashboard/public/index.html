@@ -366,6 +366,8 @@ textarea.code{min-height:420px;font-family:ui-monospace,SFMono-Regular,Menlo,mon
     <div class="view">
       <select id="groupBy" aria-label="Group results by">
         <option value="case">Group by test case</option>
+        <option value="fingerprint">Group by content fingerprint (drift-free)</option>
+        <option value="skill-hash">Group by skill version hash</option>
         <option value="agent">Group by agent</option>
         <option value="agent-variant">Group by agent & variant</option>
         <option value="commit">Group by commit / version</option>
@@ -840,6 +842,8 @@ function renderMetrics(view) {
 
 function groupKey(r, key) {
   if(key==='case') return r.id || 'unknown case';
+  if(key==='fingerprint') return `Fingerprint: ${r.evalFingerprint || 'legacy'} · ${r.id || 'case'} (${variantOf(r) === 'baseline' ? 'baseline' : 'with skill'})`;
+  if(key==='skill-hash') return `Skill Version: ${r.skillHash || 'unknown'} · ${r.skill || 'skill'}`;
   if(key==='agent') return r.agent || 'unknown agent';
   if(key==='agent-variant') return `${r.agent || 'unknown'} · ${variantOf(r) === 'baseline' ? 'Baseline (no skills)' : 'With skills'}`;
   if(key==='variant') return variantOf(r) === 'baseline' ? 'Baseline (no skills)' : 'With skills';
@@ -921,8 +925,12 @@ function rowHtml(r) {
     </td>
     <td class="truncate" data-label="Model / Commit">
       <div>${esc(modelOf(r))}</div>
-      <div style="margin-top:3px;">
-        <span class="tag-badge" style="font-size:10px;padding:1px 5px;background:#131a24;color:${isHead?'#a5c6ff':'#8fa5c4'};border:1px solid ${isHead?'#2a4b7c':'#23354d'};" title="${esc(r.commitMsg ? `${r.commitMsg} (${r.commitDate||''})` : (r.commit ? `Commit: ${r.commit}` : 'Legacy run'))}">
+      <div style="margin-top:3px;display:flex;align-items:center;gap:4px;flex-wrap:wrap;">
+        ${r.evalFingerprint ? `
+          <span class="tag-badge" style="font-size:9.5px;padding:1px 5px;background:#0d1829;color:#7eb2ff;border:1px solid #1e3a63;" title="Deterministic content fingerprint: ${esc(r.evalFingerprint)}&#10;Skill Hash: ${esc(r.skillHash||'—')}&#10;Case Hash: ${esc(r.caseHash||'—')}">
+            fp:${esc(r.evalFingerprint)}
+          </span>` : ''}
+        <span class="tag-badge" style="font-size:9.5px;padding:1px 5px;background:#131a24;color:${isHead?'#a5c6ff':'#8fa5c4'};border:1px solid ${isHead?'#2a4b7c':'#23354d'};" title="${esc(r.commitMsg ? `${r.commitMsg} (${r.commitDate||''})` : (r.commit ? `Commit: ${r.commit}` : 'Legacy run'))}">
           ${isHead ? '⭐ ' : ''}${esc(c)}
         </span>
       </div>
@@ -1127,6 +1135,9 @@ window.openDetail=(encoded)=>{
       <div class="section"><h3>Identity</h3><div class="kv">
         <div>Case</div><div>${esc(r.id)}</div><div>Skill</div><div>${esc(r.skill)}</div>
         <div>Variant</div><div><span class="tag-badge ${variantOf(r)==='baseline'?'missed':'met'}">${variantOf(r)==='baseline'?'Baseline (no skills)':'With skill'}</span></div>
+        <div>Fingerprint</div><div><code style="color:#7eb2ff;">${esc(r.evalFingerprint||'legacy')}</code> <span class="small" style="color:var(--muted)">(drift-free content version)</span></div>
+        <div>Skill Hash</div><div><code>${esc(r.skillHash||'—')}</code></div>
+        <div>Case Hash</div><div><code>${esc(r.caseHash||'—')}</code></div>
         <div>Commit</div><div><code>${esc(commitOf(r))}</code> ${r.commitMsg ? `<span class="small" style="color:var(--muted)"> · ${esc(r.commitMsg)}</span>` : ''}</div>
         <div>Agent</div><div>${esc(r.agent)}</div><div>Model</div><div>${esc(modelOf(r))}</div>
         <div>Score</div><div class="score">${esc(scoreOf(r))}</div>

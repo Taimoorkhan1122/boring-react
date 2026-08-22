@@ -1,6 +1,6 @@
-#!/usr/bin/env node
 import { createServer } from 'node:http';
 import { spawn, spawnSync } from 'node:child_process';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -12,6 +12,7 @@ const repoRoot = process.env.EVAL_REPO_ROOT
 
 const resultsRoot = path.resolve(repoRoot, process.env.EVAL_RESULTS_DIR || '.eval-results');
 const casesDir = path.resolve(repoRoot, process.env.EVAL_CASES_DIR || 'evals/cases');
+const skillsDir = path.resolve(repoRoot, 'skills');
 const publicDir = path.join(here, 'public');
 const port = Number(process.env.PORT || 4317);
 
@@ -47,7 +48,78 @@ function rel(file) {
   return path.relative(repoRoot, file).split(path.sep).join('/');
 }
 
+function hashCase(testCase) {
+  const hash = crypto.createHash('sha256');
+  hash.update(testCase.id || '');
+  hash.update(testCase.prompt || '');
+  hash.update(testCase.reason || '');
+  hash.update(testCase.skill || '');
+  hash.update(testCase.category || '');
+  hash.update(JSON.stringify(testCase.rubric || []));
+  return hash.digest('hex').slice(0, 10);
+}
+
+function hashSkill(skillName, isBaseline = false) {
+  if (isBaseline || !skillName) return 'baseline';
+  const skillPath = path.join(skillsDir, skillName);
+  if (!fs.existsSync(skillPath)) return 'missing';
+
+  const hash = crypto.createHash('sha256');
+  const walk = (dir) => {
+    const entries = fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name));
+    for (const entry of entries) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        walk(full);
+      } else if (entry.isFile()) {
+        const relPath = path.relative(skillPath, full);
+        hash.update(relPath);
+        hash.update(fs.readFileSync(full));
+      }
+    }
+  };
+  walk(skillPath);
+  return hash.digest('hex').slice(0, 10);
+}
+
+function computeEvalFingerprint(testCase, { baseline = false } = {}) {
+  const cHash = hashCase(testCase);
+  const sHash = hashSkill(testCase.skill, baseline);
+  const hash = crypto.createHash('sha256');
+  hash.update(`case:${cHash};skill:${sHash};variant:${baseline ? 'baseline' : 'skill'}`);
+  return {
+    evalFingerprint: hash.digest('hex').slice(0, 10),
+    caseHash: cHash,
+    skillHash: sHash
+  };
+}
+
 const resultsCache = new Map();
+
+function loadCases() {
+  if (!fs.existsSync(casesDir)) return [];
+  return fs.readdirSync(casesDir)
+    .filter((name) => name.endsWith('.json'))
+    .map((name) => {
+      const file = path.join(casesDir, name);
+      const data = safeJsonParse(fs.readFileSync(file, 'utf8'));
+      if (!data) return null;
+      const fpSkill = computeEvalFingerprint(data, { baseline: false });
+      const fpBase = computeEvalFingerprint(data, { baseline: true });
+      return {
+        ...data,
+        _file: rel(file),
+        caseHash: fpSkill.caseHash,
+        skillHash: fpSkill.skillHash,
+        fingerprints: {
+          withSkill: fpSkill.evalFingerprint,
+          baseline: fpBase.evalFingerprint
+        }
+      };
+    })
+    .filter(Boolean)
+    .sort((a, b) => String(a.id).localeCompare(String(b.id)));
+}
 
 function loadResults() {
   const currentFiles = new Set(walkJson(resultsRoot));
@@ -55,7 +127,9 @@ function loadResults() {
     if (!currentFiles.has(f)) resultsCache.delete(f);
   }
 
+  const casesMap = new Map(loadCases().map(c => [c.id, c]));
   const list = [];
+
   for (const file of currentFiles) {
     try {
       const stat = fs.statSync(file);
@@ -66,8 +140,16 @@ function loadResults() {
         const raw = fs.readFileSync(file, 'utf8');
         const parsed = safeJsonParse(raw);
         if (parsed) {
+          const isBaseline = parsed.variant === 'baseline';
+          const cDef = casesMap.get(parsed.id);
+          const computedFp = cDef ? (isBaseline ? cDef.fingerprints?.baseline : cDef.fingerprints?.withSkill) : null;
+          const computedSkillHash = cDef ? (isBaseline ? 'baseline' : cDef.skillHash) : null;
+
           const item = {
             ...parsed,
+            evalFingerprint: parsed.evalFingerprint || computedFp || null,
+            skillHash: parsed.skillHash || computedSkillHash || null,
+            caseHash: parsed.caseHash || cDef?.caseHash || null,
             _file: rel(file),
             _mtime: stat.mtime.toISOString(),
             _size: stat.size
@@ -79,19 +161,6 @@ function loadResults() {
     } catch {}
   }
   return list.sort((a, b) => String(b.startedAt || b._mtime).localeCompare(String(a.startedAt || a._mtime)));
-}
-
-function loadCases() {
-  if (!fs.existsSync(casesDir)) return [];
-  return fs.readdirSync(casesDir)
-    .filter((name) => name.endsWith('.json'))
-    .map((name) => {
-      const file = path.join(casesDir, name);
-      const data = safeJsonParse(fs.readFileSync(file, 'utf8'));
-      return data ? { ...data, _file: rel(file) } : null;
-    })
-    .filter(Boolean)
-    .sort((a, b) => String(a.id).localeCompare(String(b.id)));
 }
 
 function assertInside(base, target) {

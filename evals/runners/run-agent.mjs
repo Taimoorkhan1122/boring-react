@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+import crypto from 'node:crypto';
 import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -9,6 +9,52 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, '../..');
 const casesDir = path.join(repoRoot, 'evals/cases');
 const resultsRoot = path.join(repoRoot, '.eval-results');
+
+export function hashCase(testCase) {
+  const hash = crypto.createHash('sha256');
+  hash.update(testCase.id || '');
+  hash.update(testCase.prompt || '');
+  hash.update(testCase.reason || '');
+  hash.update(testCase.skill || '');
+  hash.update(testCase.category || '');
+  hash.update(JSON.stringify(testCase.rubric || []));
+  return hash.digest('hex').slice(0, 10);
+}
+
+export function hashSkill(skillName, isBaseline = false) {
+  if (isBaseline || !skillName) return 'baseline';
+  const skillDir = path.join(repoRoot, 'skills', skillName);
+  if (!fs.existsSync(skillDir)) return 'missing';
+
+  const hash = crypto.createHash('sha256');
+  const walk = (dir) => {
+    const entries = fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name));
+    for (const entry of entries) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        walk(full);
+      } else if (entry.isFile()) {
+        const relPath = path.relative(skillDir, full);
+        hash.update(relPath);
+        hash.update(fs.readFileSync(full));
+      }
+    }
+  };
+  walk(skillDir);
+  return hash.digest('hex').slice(0, 10);
+}
+
+export function computeEvalFingerprint(testCase, { baseline = false } = {}) {
+  const cHash = hashCase(testCase);
+  const sHash = hashSkill(testCase.skill, baseline);
+  const hash = crypto.createHash('sha256');
+  hash.update(`case:${cHash};skill:${sHash};variant:${baseline ? 'baseline' : 'skill'}`);
+  return {
+    evalFingerprint: hash.digest('hex').slice(0, 10),
+    caseHash: cHash,
+    skillHash: sHash
+  };
+}
 
 function loadCases() {
   return fs.readdirSync(casesDir)
@@ -198,19 +244,27 @@ function resolveCwd(args) {
   return dir;
 }
 
-function findExistingPassingResult(testCaseId, agent, variant, commit) {
+function findExistingPassingResult(testCaseId, agent, variant, { evalFingerprint, commit, model } = {}) {
   const outDir = path.join(resultsRoot, variant === 'baseline' ? `${agent}-baseline` : agent);
   if (!fs.existsSync(outDir)) return null;
   const files = fs.readdirSync(outDir).filter((f) => f.startsWith(`${testCaseId}-`) && f.endsWith('.json'));
+  const targetModel = resolveModel(agent, model);
+
   for (const f of files.reverse()) {
     try {
       const data = JSON.parse(fs.readFileSync(path.join(outDir, f), 'utf8'));
       if (data.id === testCaseId && data.agent === agent && data.variant === variant) {
-        const commitMatches = commit ? (data.commit === commit || data.commitHash?.startsWith(commit)) : true;
-        if (commitMatches && data.exitCode === 0) {
+        if (targetModel && data.model && data.model !== targetModel) {
+          continue;
+        }
+        const fingerprintMatches = evalFingerprint && data.evalFingerprint
+          ? data.evalFingerprint === evalFingerprint
+          : (commit ? (data.commit === commit || data.commitHash?.startsWith(commit)) : true);
+
+        if (fingerprintMatches && data.exitCode === 0) {
           const latestJ = Array.isArray(data.judgments) && data.judgments.length ? data.judgments[data.judgments.length - 1] : null;
           if (!latestJ || latestJ.verdict?.pass !== false) {
-            return { file: path.join(outDir, f), data };
+            return { file: path.join(outDir, f), data, matchType: evalFingerprint && data.evalFingerprint === evalFingerprint ? 'fingerprint' : 'commit' };
           }
         }
       }
@@ -286,6 +340,7 @@ async function runCase(testCase, args, gitMeta = getGitMeta()) {
     return { status: 'dry-run', prompt };
   }
 
+  const { evalFingerprint, caseHash, skillHash } = computeEvalFingerprint(testCase, { baseline: args.baseline });
   const command = resolveCommand(args.agent, args.command, prompt, args);
   const cwd = resolveCwd(args);
   const startedAt = new Date().toISOString();
@@ -306,6 +361,9 @@ async function runCase(testCase, args, gitMeta = getGitMeta()) {
     agent: args.agent,
     variant,
     model: resolveModel(args.agent, args.model),
+    evalFingerprint,
+    skillHash,
+    caseHash,
     commit: gitMeta?.commit ?? null,
     commitHash: gitMeta?.commitHash ?? null,
     commitDate: gitMeta?.commitDate ?? null,
@@ -330,7 +388,7 @@ async function runCase(testCase, args, gitMeta = getGitMeta()) {
   const stamp = startedAt.replace(/[:.]/g, '-');
   const outPath = path.join(outDir, `${testCase.id}-${stamp}.json`);
   fs.writeFileSync(outPath, `${JSON.stringify(record, null, 2)}\n`);
-  console.log(`${testCase.id}: exit=${result.status ?? 'null'} -> ${path.relative(repoRoot, outPath)}`);
+  console.log(`${testCase.id} [fp:${evalFingerprint}]: exit=${result.status ?? 'null'} -> ${path.relative(repoRoot, outPath)}`);
   if (result.stdout) console.log(result.stdout.trim());
   if (result.error) console.error(result.error.message);
   return record;
@@ -340,7 +398,10 @@ export async function main(argv = process.argv.slice(2)) {
   const args = parseArgs(argv);
   const cases = loadCases();
   if (args.list) {
-    for (const c of cases) console.log(`${c.id}\t${c.skill}\t${c.category}`);
+    for (const c of cases) {
+      const fp = computeEvalFingerprint(c, { baseline: args.baseline });
+      console.log(`${c.id}\t${c.skill}\t${c.category}\tfp:${fp.evalFingerprint}`);
+    }
     return;
   }
   const selected = args.all ? cases : cases.filter((c) => c.id === args.caseId);
@@ -353,10 +414,16 @@ export async function main(argv = process.argv.slice(2)) {
   const variant = args.baseline ? 'baseline' : 'skill';
 
   for (const testCase of selected) {
+    const { evalFingerprint } = computeEvalFingerprint(testCase, { baseline: args.baseline });
     if (!args.force && (args.skipPassed || args.onlyMissing)) {
-      const existing = findExistingPassingResult(testCase.id, args.agent, variant, gitMeta?.commit);
+      const existing = findExistingPassingResult(testCase.id, args.agent, variant, {
+        evalFingerprint,
+        commit: gitMeta?.commit,
+        model: args.model
+      });
       if (existing) {
-        console.log(`${testCase.id}: [SKIPPED] already passed on commit ${gitMeta?.commit || 'current'} -> ${path.relative(repoRoot, existing.file)}`);
+        const reason = existing.matchType === 'fingerprint' ? `fingerprint ${evalFingerprint}` : `commit ${gitMeta?.commit || 'current'}`;
+        console.log(`${testCase.id}: [SKIPPED] already passed for ${reason} -> ${path.relative(repoRoot, existing.file)}`);
         continue;
       }
     }
