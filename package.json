@@ -1,8 +1,8 @@
 {
-  "name": "react-production-agent-skills",
+  "name": "boring-react",
   "version": "1.0.0",
   "private": true,
-  "description": "Production grade Agent Skills for modern React engineering",
+  "description": "Agent Skills that make coding agents write boring, production-grade React",
   "type": "module",
   "engines": {
     "node": ">=20"
@@ -18,6 +18,7 @@
      "eval:dashboard": "node tools/eval-dashboard/server.mjs"
   },
   "keywords": [
+    "boring-react",
     "agent-skills",
     "react",
     "typescript",

@@ -1,8 +1,29 @@
-# React Production Agent Skills
+# boring-react
 
-Opinionated, production-grade Agent Skills for React, TypeScript, Next.js, Vite, design systems, accessibility, testing, performance, and motion.
+**Agent Skills that make coding agents write boring React.**
 
-The repository is designed for coding agents that support the open **Agent Skills** format. It favors **progressive disclosure**: each `SKILL.md` contains only the always-needed workflow and non-negotiable rules, while detailed implementation guidance lives in `references/` and is loaded only when relevant.
+Boring React is code the next engineer can read at 2am during an incident. It uses the framework the way the framework documents itself. It has no clever abstraction that only its author understands, no dependency added to save four lines, no state library holding data the server already owns. It is unremarkable, and that is the point.
+
+Agents do not default to boring. They default to *impressive*: an extra `useEffect`, a custom hook nobody asked for, a memo on every component, a fresh dependency, a hand-rolled dialog next to the design system's dialog. Each of those looks like effort and reads like progress. Every one of them is a maintenance bill.
+
+These skills are the counterweight. They give an agent the judgment a senior engineer applies by reflex — and 12 adversarial evals check whether it actually holds the line when a prompt tempts it toward the shortcut.
+
+Built for coding agents supporting the open **Agent Skills** format. Each `SKILL.md` carries only the always-needed workflow and non-negotiable rules; specialist detail lives in `references/` and loads only when relevant.
+
+## The boring philosophy
+
+1. **Boring is a feature, not a compromise.** The best React code is the code a stranger predicts correctly before reading it. Novelty is a cost paid by whoever is on call.
+2. **The framework already solved it.** Derive during render before reaching for `useEffect`. Use the platform's `<button>` before building a clickable `div`. Reach outside the framework only when the framework has genuinely run out.
+3. **The smallest diff that fully solves the problem.** Not the smallest diff — the smallest *complete* one. Half-finished work is not boring, it is a trap.
+4. **Reuse beats rebuild.** An existing healthy abstraction, however imperfect, beats a second one that competes with it. Two dialog components is a bug.
+5. **Dependencies are permanent.** Every install is a supply chain, an upgrade path, and a bundle cost inherited by people who never voted for it.
+6. **State goes where it already lives.** Render derivation, local state, URL, form, server cache, shared client store — in that order of preference. Copying server data into a client store manufactures a bug that has not happened yet.
+7. **Measure before optimizing.** Fix waterfalls and client JS weight first. Blanket memoization is cargo cult with a performance-shaped costume.
+8. **Accessibility is not a phase.** Semantics, focus, and keyboard paths are part of writing the component, not a cleanup ticket.
+9. **Tests observe users, not internals.** Roles, labels, and visible behavior. A test coupled to implementation details is a second thing to maintain and a false sense of safety.
+10. **Prove it, do not assert it.** Every rule that matters gets an adversarial eval where the prompt actively argues for breaking it.
+
+Boring React is not *less* engineering. It is the engineering that survives contact with a team, a deadline, and a production incident.
 
 ## Skills
 
@@ -146,6 +167,8 @@ tests/
 
 ## Design rules for this repository
 
+The philosophy above governs generated code. These rules govern this repository:
+
 1. **Repository-first.** Detect the target stack before prescribing architecture.
 2. **Progressive disclosure.** Put permanent invariants in `SKILL.md`; put specialist detail in references.
 3. **Behavior over slogans.** Every important rule should have an adversarial eval.
@@ -159,6 +182,10 @@ tests/
 The package synthesizes durable patterns from the Agent Skills open specification, OpenAI's skills/harness guidance, React documentation, Vercel's React/Next.js agent guidance, Playwright, Testing Library, WCAG 2.2, web.dev Core Web Vitals, shadcn/ui, GSAP, Browserbase UI testing, LambdaTest/TestMu Playwright patterns, and Microsoft's frontend design review skill.
 
 See [`docs/SOURCES.md`](docs/SOURCES.md) for source links and the adaptation policy.
+
+## Name
+
+The repository is `boring-react`. The skills keep literal names (`react-production-engineering` and friends) because agents match on those strings — a clever skill name is a skill that never triggers. Boring applies to the skills too.
 
 ## License
 
