@@ -267,34 +267,52 @@ const JUDGE_DENIED_CLAUDE_TOOLS = [
   'WebFetch', 'WebSearch', 'Task'
 ];
 
+const DEFAULT_MODELS = {
+  opencode: 'opencode/big-pickle',
+  claude: 'claude-haiku-4-5',
+  codex: 'gpt-5.6-luna',
+  antigravity: 'gemini-3.7-flash-low',
+  agy: 'gemini-3.7-flash-low'
+};
+
+function resolveModel(agent, explicitModel) {
+  let model = explicitModel || DEFAULT_MODELS[agent] || null;
+  if (agent === 'opencode' && model && !model.includes('/')) {
+    model = `opencode/${model}`;
+  }
+  return model;
+}
+
 function resolveJudgeCommand(agent, model, prompt) {
+  const resolvedModel = resolveModel(agent, model);
+
   if (agent === 'claude') {
     const args = [
       '-p', prompt,
       '--output-format', 'text',
       '--disallowed-tools', ...JUDGE_DENIED_CLAUDE_TOOLS
     ];
-    if (model) args.push('--model', model);
+    if (resolvedModel) args.push('--model', resolvedModel);
     return { command: 'claude', args };
   }
 
   if (agent === 'codex') {
     const args = ['exec', '--skip-git-repo-check', '--sandbox', 'read-only'];
-    if (model) args.push('--model', model);
+    if (resolvedModel) args.push('--model', resolvedModel);
     args.push(prompt);
     return { command: 'codex', args };
   }
 
   if (agent === 'opencode') {
     const args = ['run'];
-    if (model) args.push('--model', model);
+    if (resolvedModel) args.push('--model', resolvedModel);
     args.push(prompt);
     return { command: 'opencode', args };
   }
 
   if (agent === 'antigravity' || agent === 'agy') {
     const args = ['--print', prompt, '--output-format', 'text', '--dangerously-skip-permissions'];
-    if (model) args.push('--model', model);
+    if (resolvedModel) args.push('--model', resolvedModel);
     return { command: 'agy', args };
   }
 

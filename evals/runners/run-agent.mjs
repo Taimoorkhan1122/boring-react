@@ -109,8 +109,11 @@ const DEFAULT_MODELS = {
 };
 
 function resolveModel(agent, explicitModel) {
-  if (explicitModel) return explicitModel;
-  return DEFAULT_MODELS[agent] ?? null;
+  let model = explicitModel || DEFAULT_MODELS[agent] || null;
+  if (agent === 'opencode' && model && !model.includes('/')) {
+    model = `opencode/${model}`;
+  }
+  return model;
 }
 
 function resolveCommand(agent, override, prompt, options = {}) {
