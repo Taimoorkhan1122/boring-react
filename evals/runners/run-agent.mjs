@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -216,7 +216,66 @@ function findExistingPassingResult(testCaseId, agent, variant, commit) {
   return null;
 }
 
-function runCase(testCase, args, gitMeta = getGitMeta()) {
+function executeProcess(command, args, { cwd, input, timeoutMs, env = process.env } = {}) {
+  return new Promise((resolve) => {
+    const isPosix = process.platform !== 'win32';
+    const child = spawn(command, args, {
+      cwd,
+      env,
+      shell: false,
+      detached: isPosix,
+      stdio: ['pipe', 'pipe', 'pipe']
+    });
+
+    let stdout = '';
+    let stderr = '';
+    let timedOut = false;
+
+    function killTree(signal = 'SIGTERM') {
+      try {
+        if (child.pid) {
+          if (isPosix) {
+            process.kill(-child.pid, signal);
+          } else {
+            child.kill(signal);
+          }
+        }
+      } catch {}
+    }
+
+    const timer = setTimeout(() => {
+      timedOut = true;
+      killTree('SIGTERM');
+      setTimeout(() => killTree('SIGKILL'), 1000).unref();
+    }, timeoutMs);
+
+    if (input) {
+      child.stdin.write(input);
+      child.stdin.end();
+    } else {
+      child.stdin.end();
+    }
+
+    child.stdout.on('data', (chunk) => {
+      stdout += chunk.toString();
+    });
+    child.stderr.on('data', (chunk) => {
+      stderr += chunk.toString();
+    });
+    child.on('error', (error) => {
+      clearTimeout(timer);
+      killTree('SIGKILL');
+      resolve({ status: null, signal: null, stdout, stderr, error, timedOut });
+    });
+    child.on('close', (status, signal) => {
+      clearTimeout(timer);
+      killTree('SIGKILL');
+      resolve({ status, signal, stdout, stderr, error: null, timedOut });
+    });
+  });
+}
+
+async function runCase(testCase, args, gitMeta = getGitMeta()) {
   const variant = args.baseline ? 'baseline' : 'skill';
   const prompt = buildPrompt(testCase, { baseline: args.baseline });
   if (args.agent === 'dry-run') {
@@ -224,17 +283,15 @@ function runCase(testCase, args, gitMeta = getGitMeta()) {
     return { status: 'dry-run', prompt };
   }
 
-
   const command = resolveCommand(args.agent, args.command, prompt, args);
   const cwd = resolveCwd(args);
   const startedAt = new Date().toISOString();
   const startedMs = Date.now();
-  const result = spawnSync(command.command, command.args, {
+
+  const result = await executeProcess(command.command, command.args, {
     cwd,
     input: command.input ?? undefined,
-    encoding: 'utf8',
-    timeout: args.timeoutMs,
-    maxBuffer: 10 * 1024 * 1024,
+    timeoutMs: args.timeoutMs,
     env: process.env
   });
 
@@ -300,7 +357,7 @@ export async function main(argv = process.argv.slice(2)) {
         continue;
       }
     }
-    runCase(testCase, args, gitMeta);
+    await runCase(testCase, args, gitMeta);
   }
 }
 

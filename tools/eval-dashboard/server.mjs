@@ -47,22 +47,38 @@ function rel(file) {
   return path.relative(repoRoot, file).split(path.sep).join('/');
 }
 
+const resultsCache = new Map();
+
 function loadResults() {
-  return walkJson(resultsRoot)
-    .map((file) => {
-      const raw = fs.readFileSync(file, 'utf8');
-      const data = safeJsonParse(raw);
-      if (!data) return null;
+  const currentFiles = new Set(walkJson(resultsRoot));
+  for (const f of resultsCache.keys()) {
+    if (!currentFiles.has(f)) resultsCache.delete(f);
+  }
+
+  const list = [];
+  for (const file of currentFiles) {
+    try {
       const stat = fs.statSync(file);
-      return {
-        ...data,
-        _file: rel(file),
-        _mtime: stat.mtime.toISOString(),
-        _size: stat.size
-      };
-    })
-    .filter(Boolean)
-    .sort((a, b) => String(b.startedAt || b._mtime).localeCompare(String(a.startedAt || a._mtime)));
+      const cached = resultsCache.get(file);
+      if (cached && cached.mtimeMs === stat.mtimeMs) {
+        list.push(cached.data);
+      } else {
+        const raw = fs.readFileSync(file, 'utf8');
+        const parsed = safeJsonParse(raw);
+        if (parsed) {
+          const item = {
+            ...parsed,
+            _file: rel(file),
+            _mtime: stat.mtime.toISOString(),
+            _size: stat.size
+          };
+          resultsCache.set(file, { mtimeMs: stat.mtimeMs, data: item });
+          list.push(item);
+        }
+      }
+    } catch {}
+  }
+  return list.sort((a, b) => String(b.startedAt || b._mtime).localeCompare(String(a.startedAt || a._mtime)));
 }
 
 function loadCases() {
@@ -144,20 +160,35 @@ function completeTask(id, { exitCode = 0, timedOut = false, error = null } = {})
 
 function runProcess(command, args, { timeoutMs = 180000, onStdout, onStderr } = {}) {
   return new Promise((resolve) => {
+    const isPosix = process.platform !== 'win32';
     const child = spawn(command, args, {
       cwd: repoRoot,
       env: process.env,
       shell: false,
+      detached: isPosix,
       stdio: ['ignore', 'pipe', 'pipe']
     });
 
     let stdout = '';
     let stderr = '';
     let timedOut = false;
+
+    function killTree(signal = 'SIGTERM') {
+      try {
+        if (child.pid) {
+          if (isPosix) {
+            process.kill(-child.pid, signal);
+          } else {
+            child.kill(signal);
+          }
+        }
+      } catch {}
+    }
+
     const timer = setTimeout(() => {
       timedOut = true;
-      child.kill('SIGTERM');
-      setTimeout(() => child.kill('SIGKILL'), 1500).unref();
+      killTree('SIGTERM');
+      setTimeout(() => killTree('SIGKILL'), 1200).unref();
     }, timeoutMs);
 
     child.stdout.on('data', (chunk) => {
@@ -172,10 +203,12 @@ function runProcess(command, args, { timeoutMs = 180000, onStdout, onStderr } = 
     });
     child.on('error', (error) => {
       clearTimeout(timer);
+      killTree('SIGKILL');
       resolve({ exitCode: null, signal: null, stdout, stderr, error: error.message, timedOut });
     });
     child.on('close', (exitCode, signal) => {
       clearTimeout(timer);
+      killTree('SIGTERM');
       resolve({ exitCode, signal, stdout, stderr, timedOut });
     });
   });
