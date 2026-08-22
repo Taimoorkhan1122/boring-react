@@ -348,7 +348,7 @@ textarea.code{min-height:420px;font-family:ui-monospace,SFMono-Regular,Menlo,mon
         <option value="with-skill">With skills</option>
         <option value="baseline">Baseline (no skills)</option>
       </select>
-      <select id="commitFilter" aria-label="Filter by commit/version"><option value="">All versions / commits</option></select>
+      <select id="versionFilter" aria-label="Filter by content version"><option value="">All content versions</option></select>
       <select id="modelFilter" aria-label="Filter by model"><option value="">All models</option></select>
       <select id="caseFilter" aria-label="Filter by test case"><option value="">All test cases</option></select>
       <select id="judgeFilter" aria-label="Filter by judgment status">
@@ -370,8 +370,6 @@ textarea.code{min-height:420px;font-family:ui-monospace,SFMono-Regular,Menlo,mon
         <option value="skill-hash">Group by skill version hash</option>
         <option value="agent">Group by agent</option>
         <option value="agent-variant">Group by agent & variant</option>
-        <option value="commit">Group by commit / version</option>
-        <option value="commit-agent">Group by commit & agent</option>
         <option value="variant">Group by variant (skill vs baseline)</option>
         <option value="model">Group by model</option>
         <option value="none">No grouping</option>
@@ -499,7 +497,7 @@ function syncUrlToState() {
     agent: p.get('agent') || '',
     model: p.get('model') || '',
     case: p.get('case') || '',
-    commit: p.get('commit') || ''
+    version: p.get('version') || p.get('commit') || ''
   };
 }
 
@@ -513,8 +511,8 @@ function syncStateToUrl() {
   if (variant) p.set('variant', variant);
   const judge = $('judgeFilter').value;
   if (judge) p.set('judge', judge);
-  const commit = $('commitFilter').value;
-  if (commit) p.set('commit', commit);
+  const version = $('versionFilter').value;
+  if (version) p.set('version', version);
   const model = $('modelFilter').value;
   if (model) p.set('model', model);
   const caseId = $('caseFilter').value;
@@ -754,64 +752,26 @@ function fillFilters() {
     }
   }
 
-  const commitSet = new Map();
-  if (meta.git?.commit) {
-    commitSet.set(meta.git.commit, `HEAD ⭐ ${meta.git.commit} (Current: ${meta.git.commitMsg ? meta.git.commitMsg.slice(0,35) : 'HEAD'})`);
+  const versionEl = $('versionFilter');
+  let filterHtml = '<option value="">All content versions</option>';
+  for (const [fp, label] of fpSet.entries()) {
+    filterHtml += `<option value="${esc(fp)}">${esc(label)}</option>`;
   }
-  for (const r of results) {
-    const c = commitOf(r);
-    if (!commitSet.has(c)) {
-      if (c === 'unversioned') {
-        commitSet.set('unversioned', 'Unversioned / legacy runs');
-      } else {
-        const msg = r.commitMsg ? ` (${r.commitMsg.slice(0,35)})` : '';
-        const d = r.commitDate ? ` · ${new Date(r.commitDate).toLocaleDateString()}` : '';
-        commitSet.set(c, `${c}${msg}${d}`);
-      }
-    }
-  }
-
-  const commitEl = $('commitFilter');
-  let filterHtml = '<option value="">All versions / commits</option>';
-  if (fpSet.size > 0) {
-    filterHtml += '<optgroup label="Content Fingerprints (Drift-Free)">';
-    for (const [fp, label] of fpSet.entries()) {
-      filterHtml += `<option value="fp:${esc(fp)}">${esc(label)}</option>`;
-    }
-    filterHtml += '</optgroup>';
-  }
-  if (commitSet.size > 0) {
-    filterHtml += '<optgroup label="Git Commits">';
-    for (const [k, label] of commitSet.entries()) {
-      filterHtml += `<option value="${esc(k)}">${esc(label)}</option>`;
-    }
-    filterHtml += '</optgroup>';
-  }
-  commitEl.innerHTML = filterHtml;
-  commitEl.value = desiredCommit || '';
+  versionEl.innerHTML = filterHtml;
+  versionEl.value = desiredVersion || '';
 }
 
 function filtered() {
   const q=$('search').value.trim().toLowerCase();
   const agent=$('agentFilter').value, variant=$('variantFilter').value, model=$('modelFilter').value, caseId=$('caseFilter').value;
-  const commit=$('commitFilter').value, judge=$('judgeFilter').value;
+  const version=$('versionFilter').value, judge=$('judgeFilter').value;
   const hours=Number($('timeFilter').value||0), cutoff=hours ? Date.now()-hours*3600e3 : 0;
   return results.filter(r=>{
     if(agent && r.agent!==agent) return false;
     if(variant && variantOf(r)!==variant) return false;
     if(model && modelOf(r)!==model) return false;
     if(caseId && r.id!==caseId) return false;
-    if(commit) {
-      if(commit.startsWith('fp:')) {
-        const targetFp = commit.slice(3);
-        if(r.evalFingerprint !== targetFp) return false;
-      } else if(commit==='unversioned') {
-        if(r.commit || r.commitHash) return false;
-      } else {
-        const c = commitOf(r);
-        if(c!==commit && r.commitHash!==commit && !r.commitHash?.startsWith(commit)) return false;
-      }
-    }
+    if(version && r.evalFingerprint !== version) return false;
     if(cutoff && new Date(r.startedAt||r._mtime).getTime()<cutoff) return false;
     if(judge) {
       const lj = latestJudgment(r);
@@ -823,7 +783,7 @@ function filtered() {
     }
     if(q) {
       const vText = variantOf(r) === 'baseline' ? 'baseline no skills' : 'with skill skills';
-      const cText = [r.commit, r.commitMsg, r.branch].filter(Boolean).join(' ');
+      const cText = [r.commit, r.commitMsg, r.branch, r.evalFingerprint, r.skillHash].filter(Boolean).join(' ');
       const hay=[r.id,r.skill,r.agent,modelOf(r),vText,cText,r.stdout,r.stderr,r.reason].join('\n').toLowerCase();
       if(!hay.includes(q)) return false;
     }
@@ -873,8 +833,6 @@ function groupKey(r, key) {
   if(key==='agent') return r.agent || 'unknown agent';
   if(key==='agent-variant') return `${r.agent || 'unknown'} · ${variantOf(r) === 'baseline' ? 'Baseline (no skills)' : 'With skills'}`;
   if(key==='variant') return variantOf(r) === 'baseline' ? 'Baseline (no skills)' : 'With skills';
-  if(key==='commit') return commitLabel(r);
-  if(key==='commit-agent') return `${commitLabel(r)} · ${r.agent || 'unknown'}`;
   if(key==='model') return modelOf(r);
   return 'All results';
 }
@@ -911,7 +869,7 @@ function render() {
         </colgroup>
         <thead><tr>
           <th></th><th>Status</th><th>Case</th><th>Agent</th>
-          <th>Model / Commit</th><th>Score</th><th>Started</th>
+          <th>Model / Version</th><th>Score</th><th>Started</th>
         </tr></thead>
         <tbody>${body}</tbody>
       </table>
@@ -1426,7 +1384,7 @@ function onFilterChange() {
   syncStateToUrl();
   render();
 }
-['search','agentFilter','variantFilter','commitFilter','modelFilter','caseFilter','judgeFilter','timeFilter','groupBy'].forEach(id=>$(id).addEventListener(id==='search'?'input':'change', onFilterChange));
+['search','agentFilter','variantFilter','versionFilter','modelFilter','caseFilter','judgeFilter','timeFilter','groupBy'].forEach(id=>$(id).addEventListener(id==='search'?'input':'change', onFilterChange));
 window.addEventListener('popstate', () => {
   syncUrlToState();
   fillFilters();
