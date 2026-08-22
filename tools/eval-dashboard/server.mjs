@@ -440,65 +440,84 @@ async function handleApi(req, res, url) {
     const runner = findRunner();
     if (!runner) throw new Error('Could not locate run-agent.mjs. Set EVAL_RUNNER.');
 
-    const agent = body.agent;
-    const model = body.model || null;
-    const isBaseline = Boolean(body.baseline || body.variant === 'baseline');
     const timeoutMs = Number(body.timeoutMs || 180000);
-    const caseIds = Array.isArray(body.caseIds) ? body.caseIds : [];
-    const all = Boolean(body.all);
     const skipPassed = body.skipPassed !== false;
     const force = Boolean(body.force);
 
-    if (!['claude', 'codex', 'opencode', 'antigravity', 'agy'].includes(agent)) throw new Error('Invalid agent.');
-    if (!all && !caseIds.length) throw new Error('Select at least one eval case.');
+    let rawBatches = Array.isArray(body.batches) ? body.batches : [];
+    if (!rawBatches.length) {
+      const agent = body.agent;
+      const model = body.model || null;
+      const isBaseline = Boolean(body.baseline || body.variant === 'baseline');
+      const caseIds = Array.isArray(body.caseIds) ? body.caseIds : [];
+      const all = Boolean(body.all);
+      if (!['claude', 'codex', 'opencode', 'antigravity', 'agy'].includes(agent)) throw new Error('Invalid agent.');
+      if (!all && !caseIds.length) throw new Error('Select at least one eval case.');
+      rawBatches = [{ agent, model, isBaseline, caseIds, all }];
+    }
 
+    const totalCasesCount = rawBatches.reduce((acc, b) => acc + (b.all ? loadCases().length : (b.caseIds?.length || 0)), 0);
+    const distinctAgents = uniq(rawBatches.map(b => b.agent));
     const taskId = 'run-' + Date.now();
-    const variantLabel = isBaseline ? 'baseline' : 'with skills';
-    const taskTitle = (all ? `Run all cases` : `Run ${caseIds.length} case(s)`) + ` (${agent} · ${variantLabel})`;
-    createTask(taskId, { type: 'run', typeLabel: 'Eval Run', title: taskTitle, agent, model });
+    const taskTitle = rawBatches.length > 1
+      ? `Run ${totalCasesCount} case(s) across ${rawBatches.length} group(s)`
+      : (rawBatches[0].all ? 'Run all cases' : `Run ${rawBatches[0].caseIds?.length || 0} case(s)`) + ` (${rawBatches[0].agent} · ${rawBatches[0].isBaseline ? 'baseline' : 'with skills'})`;
+
+    createTask(taskId, {
+      type: 'run',
+      typeLabel: 'Eval Run',
+      title: taskTitle,
+      agent: distinctAgents.join(', ')
+    });
 
     const started = Date.now();
     const executions = [];
 
     try {
-      if (all) {
-        const args = [runner, '--agent', agent, '--all', '--timeout-ms', String(timeoutMs)];
-        if (isBaseline) args.push('--baseline');
-        if (model) args.push('--model', model);
-        if (skipPassed && !force) args.push('--skip-passed');
-        if (force) args.push('--force');
-        const result = await runProcess(process.execPath, args, {
-          timeoutMs: Math.max(timeoutMs * Math.max(loadCases().length, 1), timeoutMs),
-          onStdout: (chunk) => appendTaskOutput(taskId, chunk, 'stdout'),
-          onStderr: (chunk) => appendTaskOutput(taskId, chunk, 'stderr')
-        });
-        executions.push({ caseId: '*', ...result });
-      } else {
-        for (const caseId of caseIds) {
-          const args = [runner, '--agent', agent, '--case', caseId, '--timeout-ms', String(timeoutMs)];
+      for (const batch of rawBatches) {
+        const agent = batch.agent;
+        const model = batch.model || null;
+        const isBaseline = Boolean(batch.baseline || batch.isBaseline || batch.variant === 'baseline');
+        const caseIds = Array.isArray(batch.caseIds) ? batch.caseIds : [];
+        const all = Boolean(batch.all);
+
+        if (all) {
+          const args = [runner, '--agent', agent, '--all', '--timeout-ms', String(timeoutMs)];
           if (isBaseline) args.push('--baseline');
           if (model) args.push('--model', model);
           if (skipPassed && !force) args.push('--skip-passed');
           if (force) args.push('--force');
           const result = await runProcess(process.execPath, args, {
-            timeoutMs: timeoutMs + 5000,
+            timeoutMs: Math.max(timeoutMs * Math.max(loadCases().length, 1), timeoutMs),
             onStdout: (chunk) => appendTaskOutput(taskId, chunk, 'stdout'),
             onStderr: (chunk) => appendTaskOutput(taskId, chunk, 'stderr')
           });
-          executions.push({ caseId, ...result });
+          executions.push({ batch: `${agent}:${isBaseline ? 'baseline' : 'skill'}`, caseId: '*', ...result });
+        } else {
+          for (const caseId of caseIds) {
+            const args = [runner, '--agent', agent, '--case', caseId, '--timeout-ms', String(timeoutMs)];
+            if (isBaseline) args.push('--baseline');
+            if (model) args.push('--model', model);
+            if (skipPassed && !force) args.push('--skip-passed');
+            if (force) args.push('--force');
+            const result = await runProcess(process.execPath, args, {
+              timeoutMs: timeoutMs + 5000,
+              onStdout: (chunk) => appendTaskOutput(taskId, chunk, 'stdout'),
+              onStderr: (chunk) => appendTaskOutput(taskId, chunk, 'stderr')
+            });
+            executions.push({ batch: `${agent}:${isBaseline ? 'baseline' : 'skill'}`, caseId, ...result });
+          }
         }
-      }
 
-      // Annotate newly written results with an explicit UI-selected model if the runner
-      // does not yet record it itself. This keeps model grouping reproducible.
-      if (model && fs.existsSync(resultsRoot)) {
-        for (const file of walkJson(resultsRoot)) {
-          const stat = fs.statSync(file);
-          if (stat.mtimeMs + 1500 < started) continue;
-          const data = safeJsonParse(fs.readFileSync(file, 'utf8'));
-          if (data && !data.model && data.agent === agent) {
-            data.model = model;
-            writeJson(file, data);
+        if (model && fs.existsSync(resultsRoot)) {
+          for (const file of walkJson(resultsRoot)) {
+            const stat = fs.statSync(file);
+            if (stat.mtimeMs + 1500 < started) continue;
+            const data = safeJsonParse(fs.readFileSync(file, 'utf8'));
+            if (data && !data.model && data.agent === agent) {
+              data.model = model;
+              writeJson(file, data);
+            }
           }
         }
       }

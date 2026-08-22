@@ -289,6 +289,23 @@ textarea.code{min-height:420px;font-family:ui-monospace,SFMono-Regular,Menlo,mon
 }
 .empty-tasks{padding:var(--s7) var(--s4);text-align:center;color:var(--muted);display:flex;flex-direction:column;gap:6px}
 .empty-tasks strong{color:var(--text);font-size:14px}
+
+/* ── Run Modal Matrix Groups ── */
+.batch-group-card{
+  background:var(--panel2);border:1px solid var(--line);border-radius:var(--radius);
+  padding:var(--s3) var(--s4);margin-bottom:var(--s3);
+}
+.batch-group-head{
+  display:flex;align-items:center;justify-content:space-between;gap:var(--s3);
+  margin-bottom:var(--s2);padding-bottom:var(--s2);border-bottom:1px solid var(--line-soft);
+}
+.batch-badges{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.batch-case-chips{display:flex;flex-wrap:wrap;gap:6px}
+.batch-case-chip{
+  display:inline-flex;align-items:center;gap:6px;background:#0d1219;
+  border:1px solid var(--line);border-radius:6px;padding:3px 9px;font-size:12px;cursor:pointer;
+}
+.batch-case-chip input{cursor:pointer}
 </style>
 </head>
 <body>
@@ -371,26 +388,42 @@ textarea.code{min-height:420px;font-family:ui-monospace,SFMono-Regular,Menlo,mon
 <dialog id="runDialog">
   <div class="modal-head"><strong>Run evaluations</strong><button onclick="runDialog.close()">Close</button></div>
   <div class="modal-body">
-    <div class="grid4">
-      <label>Agent<select id="runAgent"><option>claude</option><option>codex</option><option>opencode</option><option>agy</option><option>antigravity</option></select></label>
-      <label>Variant<select id="runVariant"><option value="with-skill">With skills</option><option value="baseline">Baseline (no skills)</option></select></label>
-      <label>Model (optional)<input id="runModel" placeholder="provider/model or CLI model id"></label>
-      <label>Timeout per eval (ms)<input id="runTimeout" type="number" value="180000"></label>
-    </div>
-    <div class="section" style="display:flex;flex-direction:column;gap:8px;">
-      <label class="pick"><input type="checkbox" id="runAll"> Run all cases</label>
-      <label class="pick" style="color:#d5e4ff;font-size:12.5px;"><input type="checkbox" id="runSkipPassed" checked> ⚡ Smart Skip: skip passing runs on current commit (<code id="runCurrentCommit" style="font-size:11px">HEAD</code>)</label>
-    </div>
-    <div class="section">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:var(--s2)">
-        <h3 style="margin:0">Cases</h3>
-        <div class="small">
-          <a href="#" onclick="selectAllRunCases(true);return false;" style="color:var(--accent);margin-right:10px;text-decoration:none;font-weight:600">Select all</a>
-          <a href="#" onclick="selectAllRunCases(false);return false;" style="color:var(--muted);text-decoration:none">Clear all</a>
+    <div id="runSelectionMatrixContainer" class="section" style="display:none;margin-top:0;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:var(--s3);padding-bottom:var(--s2);border-bottom:1px solid var(--line);">
+        <div>
+          <h3 style="margin:0;font-size:13px;color:var(--text);">Target Groups (<span id="runMatrixCount">0</span> selected runs)</h3>
+          <div class="small" style="color:var(--muted)">Executes each model, agent, and variant configuration in its own grouped batch</div>
         </div>
+        <label class="pick" style="font-size:12px;color:var(--muted);cursor:pointer">
+          <input type="checkbox" id="runCustomOverride"> Override with single uniform config
+        </label>
       </div>
-      <div class="caselist" id="runCases"></div>
+      <div id="runSelectionGroups"></div>
     </div>
+
+    <div id="runSingleConfigContainer">
+      <div class="grid4">
+        <label>Agent<select id="runAgent"><option>claude</option><option>codex</option><option>opencode</option><option>agy</option><option>antigravity</option></select></label>
+        <label>Variant<select id="runVariant"><option value="with-skill">With skills</option><option value="baseline">Baseline (no skills)</option></select></label>
+        <label>Model (optional)<input id="runModel" placeholder="provider/model or CLI model id"></label>
+        <label>Timeout per eval (ms)<input id="runTimeout" type="number" value="180000"></label>
+      </div>
+      <div class="section" style="display:flex;flex-direction:column;gap:8px;">
+        <label class="pick"><input type="checkbox" id="runAll"> Run all cases</label>
+        <label class="pick" style="color:#d5e4ff;font-size:12.5px;"><input type="checkbox" id="runSkipPassed" checked> ⚡ Smart Skip: skip passing runs on current commit (<code id="runCurrentCommit" style="font-size:11px">HEAD</code>)</label>
+      </div>
+      <div class="section" id="runCasesSection">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:var(--s2)">
+          <h3 style="margin:0">Cases</h3>
+          <div class="small">
+            <a href="#" onclick="selectAllRunCases(true);return false;" style="color:var(--accent);margin-right:10px;text-decoration:none;font-weight:600">Select all</a>
+            <a href="#" onclick="selectAllRunCases(false);return false;" style="color:var(--muted);text-decoration:none">Clear all</a>
+          </div>
+        </div>
+        <div class="caselist" id="runCases"></div>
+      </div>
+    </div>
+
     <div class="actions"><button id="startRun" class="primary">Start run</button></div>
     <div class="section"><pre id="runOutput">No run started.</pre></div>
   </div>
@@ -1150,8 +1183,91 @@ window.deleteResult=async(encoded)=>{
   }catch(e){toast(e.message)}
 };
 
+let selectionGroupsData = [];
+
+function renderSelectionMatrix() {
+  const container = $('runSelectionMatrixContainer');
+  const singleConfig = $('runSingleConfigContainer');
+  const groupsEl = $('runSelectionGroups');
+  if (!container || !singleConfig || !groupsEl) return;
+
+  if (!selected.size) {
+    container.style.display = 'none';
+    singleConfig.style.display = 'block';
+    $('runCustomOverride').checked = false;
+    return;
+  }
+
+  const selectedRecords = results.filter(r => selected.has(r._file));
+  $('runMatrixCount').textContent = selectedRecords.length;
+
+  const groupsMap = new Map();
+  for (const r of selectedRecords) {
+    const agent = r.agent || 'unknown';
+    const variant = variantOf(r);
+    const model = modelOf(r) || '';
+    const key = `${agent}__${variant}__${model}`;
+    if (!groupsMap.has(key)) {
+      groupsMap.set(key, { key, agent, variant, model, cases: new Set() });
+    }
+    groupsMap.get(key).cases.add(r.id);
+  }
+
+  selectionGroupsData = [...groupsMap.values()].map(g => ({
+    ...g,
+    cases: [...g.cases]
+  }));
+
+  groupsEl.innerHTML = selectionGroupsData.map((g, idx) => `
+    <div class="batch-group-card">
+      <div class="batch-group-head">
+        <div class="batch-badges">
+          <span class="chip" style="color:#d5e4ff;font-weight:700;background:#182333;border:1px solid #2e4466;">⚡ ${esc(g.agent)}</span>
+          <span class="tag-badge ${g.variant === 'baseline' ? 'missed' : 'met'}">${g.variant === 'baseline' ? 'Baseline (no skills)' : 'With skill'}</span>
+          ${g.model ? `<code style="font-size:11.5px;padding:2px 7px;background:#090d14;border-radius:4px;border:1px solid #1f2b3e;color:#b9d2f8;">${esc(g.model)}</code>` : '<span class="small" style="color:var(--muted)">default model</span>'}
+        </div>
+        <div style="display:flex;align-items:center;gap:10px;">
+          <span class="small" style="color:var(--muted)"><b id="groupCount_${idx}">${g.cases.length}</b> case(s)</span>
+          <a href="#" onclick="toggleGroupMatrixCases(${idx}, true);return false;" style="color:var(--accent);font-size:11.5px;text-decoration:none;font-weight:600">All</a>
+          <a href="#" onclick="toggleGroupMatrixCases(${idx}, false);return false;" style="color:var(--muted);font-size:11.5px;text-decoration:none;">None</a>
+        </div>
+      </div>
+      <div class="batch-case-chips">
+        ${g.cases.map(cid => `
+          <label class="batch-case-chip">
+            <input type="checkbox" data-matrix-group="${idx}" data-matrix-case="${esc(cid)}" checked onchange="updateMatrixGroupCount(${idx})">
+            <span>${esc(cid)}</span>
+          </label>
+        `).join('')}
+      </div>
+    </div>
+  `).join('');
+
+  container.style.display = 'block';
+  const isOverride = $('runCustomOverride').checked;
+  singleConfig.style.display = isOverride ? 'block' : 'none';
+}
+
+window.toggleGroupMatrixCases = (groupIdx, checked) => {
+  document.querySelectorAll(`[data-matrix-group="${groupIdx}"]`).forEach(x => { x.checked = checked; });
+  updateMatrixGroupCount(groupIdx);
+};
+
+window.updateMatrixGroupCount = (groupIdx) => {
+  const count = document.querySelectorAll(`[data-matrix-group="${groupIdx}"]:checked`).length;
+  const countEl = $(`groupCount_${groupIdx}`);
+  if (countEl) countEl.textContent = count;
+};
+
+$('runCustomOverride').onchange = (e) => {
+  $('runSingleConfigContainer').style.display = e.target.checked ? 'block' : 'none';
+};
+
 window.rerun=(caseId,agent,model,variant='with-skill')=>{
   renderRunCases();
+  $('runSelectionMatrixContainer').style.display = 'none';
+  $('runSingleConfigContainer').style.display = 'block';
+  $('runCustomOverride').checked = false;
   runDialog.showModal();
   $('runAgent').value=decodeURIComponent(agent);
   $('runModel').value=decodeURIComponent(model);
@@ -1214,6 +1330,7 @@ $('deleteBtn').onclick=async()=>{
 };
 $('runBtn').onclick=()=>{
   renderRunCases();
+  renderSelectionMatrix();
   if(selected.size > 0) {
     const selectedRecords = results.filter(r => selected.has(r._file));
     const targetCaseIds = new Set(selectedRecords.map(r => r.id));
@@ -1266,18 +1383,42 @@ window.addEventListener('popstate', () => {
 });
 
 $('startRun').onclick=async()=>{
-  const all=$('runAll').checked;
+  const timeoutMs=Number($('runTimeout').value);
   const skipPassed=$('runSkipPassed').checked;
-  const variant=$('runVariant').value;
-  const baseline=variant==='baseline';
-  const caseIds=[...document.querySelectorAll('[data-run-case]:checked')].map(x=>x.value);
   $('runOutput').textContent='Running…';
   try{
+    let payload;
+    if (selected.size > 0 && !$('runCustomOverride').checked) {
+      const batches = [];
+      selectionGroupsData.forEach((g, idx) => {
+        const checkedCases = [...document.querySelectorAll(`[data-matrix-group="${idx}"]:checked`)].map(x => x.getAttribute('data-matrix-case'));
+        if (checkedCases.length > 0) {
+          batches.push({
+            agent: g.agent,
+            variant: g.variant,
+            baseline: g.variant === 'baseline',
+            model: g.model || null,
+            caseIds: checkedCases,
+            all: false
+          });
+        }
+      });
+      if (!batches.length) throw new Error('No cases selected in the matrix to run.');
+      payload = { batches, timeoutMs, skipPassed };
+    } else {
+      const all=$('runAll').checked;
+      const variant=$('runVariant').value;
+      const baseline=variant==='baseline';
+      const caseIds=[...document.querySelectorAll('[data-run-case]:checked')].map(x=>x.value);
+      if (!all && !caseIds.length) throw new Error('Select at least one eval case.');
+      payload = {
+        agent:$('runAgent').value,variant,baseline,model:$('runModel').value||null,timeoutMs,all,caseIds,skipPassed
+      };
+    }
+
     openTaskDrawer();
     setTimeout(refresh, 200);
-    const out=await api('/api/run',{method:'POST',body:JSON.stringify({
-      agent:$('runAgent').value,variant,baseline,model:$('runModel').value||null,timeoutMs:Number($('runTimeout').value),all,caseIds,skipPassed
-    })});
+    const out=await api('/api/run',{method:'POST',body:JSON.stringify(payload)});
     $('runOutput').textContent=JSON.stringify(out,null,2); await refresh();
   }catch(e){$('runOutput').textContent=e.stack||e.message}
 };
