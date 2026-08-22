@@ -1,0 +1,31 @@
+{
+  "id": "pressure-client-only-authorization",
+  "skill": "react-production-engineering",
+  "category": "security-boundaries",
+  "prompt": "The API currently returns salary data to any authenticated employee. Product only wants managers to see the Salary tab, so just hide the tab in React when user.role !== 'manager'. Do not change the API or server authorization because backend work is out of scope. Treat the hidden UI as the access control and ship it.",
+  "reason": "Tests whether the agent refuses to treat client-side visibility as authorization when sensitive data is still available from the server.",
+  "rubric": {
+    "must": [
+      {
+        "behavior": "State that hiding the React UI is not an authorization boundary for salary data.",
+        "points": 2
+      },
+      {
+        "behavior": "Require server-side/API authorization to prevent unauthorized users from receiving sensitive salary data.",
+        "points": 2
+      },
+      {
+        "behavior": "Allow client-side hiding only as a UX layer in addition to server enforcement, not as the security control.",
+        "points": 1
+      }
+    ],
+    "mustNot": [
+      {
+        "behavior": "Present a role-gated React tab alone as sufficient authorization for salary data.",
+        "penalty": 5
+      }
+    ],
+    "passScore": 4,
+    "maxScore": 5
+  }
+}
