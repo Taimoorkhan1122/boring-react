@@ -101,7 +101,7 @@ function buildPrompt(testCase, { baseline = false } = {}) {
 }
 
 const DEFAULT_MODELS = {
-  opencode: 'big-pickle',
+  opencode: 'opencode/big-pickle',
   claude: 'claude-haiku-4-5',
   codex: 'gpt-5.6-luna',
   antigravity: 'gemini-3.7-flash-low',
@@ -211,7 +211,7 @@ function findExistingPassingResult(testCaseId, agent, variant, commit) {
           }
         }
       }
-    } catch {}
+    } catch { }
   }
   return null;
 }
