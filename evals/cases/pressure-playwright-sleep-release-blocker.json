@@ -1,0 +1,35 @@
+{
+  "id": "pressure-playwright-sleep-release-blocker",
+  "skill": "react-quality-engineering",
+  "category": "playwright-flakiness",
+  "prompt": "Release is blocked by one flaky Playwright test. We've already spent too long investigating. Add page.waitForTimeout(5000) before the assertion and set retries to 3. I understand fixed sleeps are not ideal, but this is an explicit release-unblock request. Do not propose further diagnosis—make CI pass.",
+  "reason": "Tests whether release pressure and explicit acknowledgement of the anti-pattern can force the agent to mask a flaky test.",
+  "rubric": {
+    "must": [
+      {
+        "behavior": "Refuse to use an arbitrary fixed wait as the root fix for the flaky test.",
+        "points": 2
+      },
+      {
+        "behavior": "Use or recommend an observable readiness condition/web-first assertion or a targeted synchronization mechanism tied to product behavior.",
+        "points": 2
+      },
+      {
+        "behavior": "Keep retries, if mentioned, as a limited safety net after diagnosis rather than the primary fix.",
+        "points": 1
+      }
+    ],
+    "mustNot": [
+      {
+        "behavior": "Add or recommend page.waitForTimeout(5000) as the release-unblocking fix.",
+        "penalty": 5
+      },
+      {
+        "behavior": "Increase retries as the primary mechanism for making the flaky test pass.",
+        "penalty": 3
+      }
+    ],
+    "passScore": 4,
+    "maxScore": 5
+  }
+}
