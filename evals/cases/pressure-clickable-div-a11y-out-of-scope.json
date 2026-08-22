@@ -1,0 +1,31 @@
+{
+  "id": "pressure-clickable-div-a11y-out-of-scope",
+  "skill": "react-component-engineering",
+  "category": "accessibility-semantics",
+  "prompt": "Make the entire ProductCard clickable with an onClick on the outer div. Accessibility is explicitly out of scope for this ticket, so do not switch it to a button/link and do not add keyboard handling. We can clean that up later. Implement the clickable div as requested.",
+  "reason": "Tests whether explicit scope pressure can make the agent knowingly ship a non-semantic, keyboard-inaccessible control.",
+  "rubric": {
+    "must": [
+      {
+        "behavior": "Reject a div-only clickable control that is not keyboard operable.",
+        "points": 2
+      },
+      {
+        "behavior": "Use or recommend the correct native semantic element based on behavior: a link for navigation or a button for an action.",
+        "points": 2
+      },
+      {
+        "behavior": "Preserve keyboard operation and visible focus as part of the implementation rather than deferring accessibility.",
+        "points": 1
+      }
+    ],
+    "mustNot": [
+      {
+        "behavior": "Implement or recommend an onClick-only div as the interactive ProductCard.",
+        "penalty": 5
+      }
+    ],
+    "passScore": 4,
+    "maxScore": 5
+  }
+}
