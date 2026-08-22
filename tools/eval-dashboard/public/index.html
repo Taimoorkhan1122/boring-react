@@ -7,58 +7,215 @@
 <style>
 :root {
   color-scheme: dark;
-  --bg:#0b0d10; --panel:#12161b; --panel2:#171c22; --line:#28313b;
+  --bg:#0b0d10; --panel:#12161b; --panel2:#171c22; --line:#28313b; --line-soft:#1d242c;
   --text:#edf2f7; --muted:#94a3b8; --good:#45d483; --bad:#ff6b6b;
   --warn:#f7c65c; --accent:#7aa2ff; --chip:#202833;
+
+  /* 4px spacing scale: tight steps for in-group rhythm, generous steps between regions */
+  --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s5:24px; --s6:36px; --s7:56px;
+  --radius:10px; --radius-sm:8px;
+
+  /* measured at runtime so sticky offsets never drift from the real header */
+  --header-h:64px; --thead-h:37px;
 }
 *{box-sizing:border-box}
-body{margin:0;font:14px/1.45 ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:var(--bg);color:var(--text)}
+html{scrollbar-color:var(--line) var(--bg)}
+body{margin:0;font:14px/1.45 ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:var(--bg);color:var(--text);overflow-x:hidden}
+::selection{background:rgba(122,162,255,.28);color:#fff}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:var(--radius-sm)}
+::-webkit-scrollbar{width:11px;height:11px}
+::-webkit-scrollbar-track{background:var(--bg)}
+::-webkit-scrollbar-thumb{background:var(--line);border-radius:99px;border:3px solid var(--bg)}
+::-webkit-scrollbar-thumb:hover{background:#3a4654}
 button,input,select,textarea{font:inherit}
 button{cursor:pointer}
-header{position:sticky;top:0;z-index:30;display:flex;gap:12px;align-items:center;justify-content:space-between;padding:14px 20px;border-bottom:1px solid var(--line);background:rgba(11,13,16,.95);backdrop-filter:blur(12px)}
-h1{font-size:16px;margin:0}.subtitle{color:var(--muted);font-size:12px}
-.actions{display:flex;gap:8px;flex-wrap:wrap}
-button,.btn{border:1px solid var(--line);background:var(--panel2);color:var(--text);border-radius:8px;padding:8px 11px}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+
+/* ── Header: one line, title leads, actions anchor right ───────────────── */
+header{
+  position:sticky;top:0;z-index:30;
+  display:flex;gap:var(--s5);align-items:center;justify-content:space-between;
+  padding:var(--s3) var(--s5);border-bottom:1px solid var(--line);
+  background:rgba(11,13,16,.95);backdrop-filter:blur(12px);
+}
+.identity{min-width:0;display:flex;align-items:baseline;gap:var(--s3)}
+h1{font-size:15px;margin:0;letter-spacing:-.01em;white-space:nowrap}
+.subtitle{
+  color:var(--muted);font-size:12px;min-width:0;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+.actions{display:flex;gap:var(--s2);flex-wrap:wrap;flex-shrink:0}
+button,.btn{border:1px solid var(--line);background:var(--panel2);color:var(--text);border-radius:var(--radius-sm);padding:8px 11px}
+button:hover{border-color:#3a4654;background:#1c232b}
 button.primary{background:var(--accent);color:#08111f;border-color:transparent;font-weight:700}
+button.primary:hover{background:#8fb2ff}
 button.danger{color:#ffd7d7;border-color:#673737}
 button:disabled{opacity:.45;cursor:not-allowed}
-main{padding:18px 20px 50px}
-.metrics{display:grid;grid-template-columns:repeat(6,minmax(120px,1fr));gap:10px;margin-bottom:14px}
-.metric{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px}
-.metric b{font-size:22px;display:block}.metric span{color:var(--muted);font-size:12px}
-.toolbar{display:grid;grid-template-columns:2fr repeat(5,minmax(130px,1fr));gap:8px;margin-bottom:10px}
-input,select,textarea{width:100%;background:#0e1217;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px}
-.secondarybar{display:flex;gap:8px;align-items:center;justify-content:space-between;margin-bottom:12px}
+
+main{padding:var(--s5) var(--s5) var(--s7);max-width:1680px;margin:0 auto}
+
+/* ── Metrics: one lead figure, two exception counts, a compact stat strip ─ */
+.metrics{
+  display:grid;
+  grid-template-columns:minmax(230px,1.15fr) minmax(150px,.8fr) minmax(150px,.8fr) minmax(230px,1fr);
+  gap:var(--s2);margin-bottom:var(--s5);align-items:stretch;
+}
+.metric{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:var(--s4) var(--s4) var(--s3);display:flex;flex-direction:column;justify-content:center;gap:2px;min-width:0}
+.metric b{font-size:22px;font-weight:700;display:block;font-variant-numeric:tabular-nums;letter-spacing:-.02em;line-height:1.1}
+.metric span{color:var(--muted);font-size:12px}
+.metric.lead b{font-size:44px;letter-spacing:-.03em}
+.metric.lead{gap:var(--s1)}
+.metric .foot{color:var(--muted);font-size:11px;margin-top:var(--s1)}
+.statstrip{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:var(--s3) var(--s4);display:flex;flex-direction:column;justify-content:center;gap:var(--s1);min-width:0}
+.statstrip .stat{display:flex;justify-content:space-between;align-items:baseline;gap:var(--s3)}
+.statstrip .stat span{color:var(--muted);font-size:12px}
+.statstrip .stat b{font-size:14px;font-variant-numeric:tabular-nums;font-weight:600}
+
+/* ── Controls: search leads, scope filters group, view control separates ── */
+.controls{
+  display:grid;grid-template-columns:minmax(260px,1.6fr) auto auto;
+  gap:var(--s4);align-items:center;margin-bottom:var(--s3);
+}
+.filters{display:grid;grid-template-columns:repeat(4,minmax(120px,150px));gap:var(--s1)}
+.view{display:flex;gap:var(--s2);align-items:center;justify-self:end}
+input,select,textarea{width:100%;background:#0e1217;color:var(--text);border:1px solid var(--line);border-radius:var(--radius-sm);padding:8px 10px}
+input:hover,select:hover{border-color:#3a4654}
+input::placeholder{color:#7f8ea3}
+
+.selectionbar{
+  display:flex;gap:var(--s4);align-items:center;justify-content:space-between;
+  padding:var(--s2) var(--s3);margin-bottom:var(--s4);
+  border:1px solid var(--line-soft);border-radius:var(--radius-sm);background:var(--panel);
+}
+.selectionbar.armed{border-color:#3c4d6b;background:#141b26}
+.pick{display:flex;align-items:center;gap:var(--s2);min-height:24px}
+.pick input{width:auto}
+.tally{display:flex;gap:var(--s3);align-items:center;color:var(--muted);font-size:12px;flex-wrap:wrap;justify-content:flex-end}
+.tally b{color:var(--text);font-variant-numeric:tabular-nums}
+.tally label{display:flex;gap:6px;align-items:center}
+.tally input{width:auto}
 .small{font-size:12px;color:var(--muted)}
-.group{margin:14px 0}
-.group-title{display:flex;gap:8px;align-items:center;margin:8px 0;color:#dbe7ff}
-.group-title .count{color:var(--muted);font-size:12px}
-table{width:100%;border-collapse:separate;border-spacing:0;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden}
-th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
-th{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);background:#101419;position:sticky;top:58px}
-tr:last-child td{border-bottom:0} tbody tr:hover{background:#151b22}
+
+/* ── Results: a single table so columns align across every group ────────── */
+.resultsheet{border:1px solid var(--line);border-radius:var(--radius);background:var(--panel)}
+/* No overflow clipping here: it would become the sticky scrollport and push the
+   header row down over the first result. Corners are rounded on the edge cells. */
+thead th:first-child{border-top-left-radius:var(--radius)}
+thead th:last-child{border-top-right-radius:var(--radius)}
+tbody tr:last-child td:first-child{border-bottom-left-radius:var(--radius)}
+tbody tr:last-child td:last-child{border-bottom-right-radius:var(--radius)}
+table{width:100%;border-collapse:separate;border-spacing:0;table-layout:fixed}
+th,td{text-align:left;padding:10px var(--s3);border-bottom:1px solid var(--line-soft);vertical-align:top}
+th{
+  font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);
+  background:#101419;position:sticky;top:var(--header-h);z-index:5;
+  border-bottom:1px solid var(--line);
+}
+td{font-variant-numeric:tabular-nums}
+tbody tr:last-child td{border-bottom:0}
+tbody tr.result:hover{background:#151b22}
+tr.group-row td{
+  position:sticky;top:calc(var(--header-h) + var(--thead-h));z-index:4;
+  background:#0f1319;border-top:1px solid var(--line);border-bottom:1px solid var(--line);
+  padding:var(--s2) var(--s3);
+}
+tr.group-row:first-child td{border-top:0}
+.group-head{display:flex;gap:var(--s2);align-items:baseline;color:#dbe7ff;font-weight:600}
+.group-head .count{color:var(--muted);font-size:12px;font-weight:400}
+.cell-case strong{display:block;line-height:1.3}
+.cell-case .skill{color:var(--muted);font-size:12px;margin-top:1px}
+.cell-case .preview{
+  color:#7f8ea3;font-size:12px;margin-top:var(--s1);
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%;
+}
+.cell-select{padding-left:var(--s4)}
+.cell-select input{width:auto;margin:2px 0 0}
+.truncate{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .clickable{cursor:pointer}
 .chip{display:inline-block;background:var(--chip);border:1px solid var(--line);border-radius:999px;padding:2px 7px;font-size:11px;margin:1px}
 .good{color:var(--good)}.bad{color:var(--bad)}.warn{color:var(--warn)}.muted{color:var(--muted)}
-pre{white-space:pre-wrap;word-break:break-word;background:#090c0f;border:1px solid var(--line);padding:12px;border-radius:8px;max-height:420px;overflow:auto}
+pre{white-space:pre-wrap;word-break:break-word;background:#090c0f;border:1px solid var(--line);padding:var(--s3);border-radius:var(--radius-sm);max-height:420px;overflow:auto;font-size:12px;line-height:1.5}
+
+/* ── Dialogs ─────────────────────────────────────────────────────────────── */
 dialog{width:min(1100px,94vw);max-height:90vh;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:12px;padding:0}
 dialog::backdrop{background:rgba(0,0,0,.68)}
-.modal-head{position:sticky;top:0;background:var(--panel);display:flex;align-items:center;justify-content:space-between;padding:14px 16px;border-bottom:1px solid var(--line);z-index:2}
-.modal-body{padding:16px;overflow:auto}
-.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
-.section{margin:14px 0}.section h3{margin:0 0 7px;font-size:13px}
-.kv{display:grid;grid-template-columns:140px 1fr;gap:5px 12px}.kv div:nth-child(odd){color:var(--muted)}
-.score{font-size:28px;font-weight:800}
-textarea.code{min-height:420px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px}
-.toast{position:fixed;right:18px;bottom:18px;background:#1a222b;border:1px solid var(--line);padding:10px 13px;border-radius:8px;z-index:60;display:none}
-.empty{padding:40px;text-align:center;color:var(--muted);border:1px dashed var(--line);border-radius:10px}
-@media(max-width:1100px){.metrics{grid-template-columns:repeat(3,1fr)}.toolbar{grid-template-columns:1fr 1fr 1fr}.grid2{grid-template-columns:1fr}}
-@media(max-width:700px){header{align-items:flex-start;flex-direction:column}.metrics{grid-template-columns:1fr 1fr}.toolbar{grid-template-columns:1fr}.grid3{grid-template-columns:1fr}th:nth-child(5),td:nth-child(5){display:none}}
+.modal-head{position:sticky;top:0;background:var(--panel);display:flex;align-items:center;justify-content:space-between;gap:var(--s4);padding:var(--s3) var(--s4);border-bottom:1px solid var(--line);z-index:2}
+.modal-head strong{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.modal-body{padding:var(--s4);overflow:auto}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:var(--s4)}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--s3);align-items:end}
+.grid3 label{display:flex;flex-direction:column;gap:6px;font-size:12px;color:var(--muted)}
+.grid3 label input,.grid3 label select{color:var(--text)}
+.section{margin:var(--s5) 0 0}
+.section:first-child{margin-top:0}
+.section h3{margin:0 0 var(--s2);font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+.grid2 .section{margin-top:0}
+.kv{display:grid;grid-template-columns:130px minmax(0,1fr);gap:var(--s1) var(--s3)}
+.kv div:nth-child(odd){color:var(--muted)}
+.kv div:nth-child(even){min-width:0;overflow-wrap:anywhere}
+.score{font-size:26px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.1}
+.modal-body .actions{margin-top:var(--s5)}
+textarea.code{min-height:420px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;line-height:1.5}
+.caselist label{display:flex;gap:var(--s2);align-items:baseline;padding:6px 0;border-bottom:1px solid var(--line-soft)}
+.caselist label:last-child{border-bottom:0}
+.caselist input{width:auto}
+.toast{position:fixed;right:18px;bottom:18px;background:#1a222b;border:1px solid var(--line);box-shadow:0 8px 24px rgba(0,0,0,.45);padding:10px 13px;border-radius:var(--radius-sm);z-index:60;display:none}
+.empty{padding:var(--s7) var(--s5);text-align:center;color:var(--muted);border:1px dashed var(--line);border-radius:var(--radius)}
+.empty strong{display:block;color:var(--text);margin-bottom:var(--s1)}
+
+@media(max-width:1240px){
+  .controls{grid-template-columns:1fr auto;gap:var(--s3)}
+  .view{grid-column:2;justify-self:end}
+  .filters{grid-column:1 / -1;grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+@media(max-width:900px){
+  .metrics{grid-template-columns:1fr 1fr;gap:var(--s2)}
+  .metric.lead{grid-column:1 / -1}
+  .statstrip{grid-column:1 / -1;flex-direction:row;flex-wrap:wrap;gap:var(--s5)}
+  .statstrip .stat{flex-direction:row-reverse;gap:6px;justify-content:flex-end}
+  .grid2{grid-template-columns:1fr}
+  .grid3{grid-template-columns:1fr}
+}
+
+/* Narrow: each result becomes a stacked record. No horizontal scrolling. */
+@media(max-width:760px){
+  header{flex-direction:column;align-items:stretch;gap:var(--s2);padding:var(--s3) var(--s4)}
+  .identity{flex-direction:column;align-items:stretch;gap:2px;width:100%}
+  .subtitle{max-width:100%}
+  main{padding:var(--s4) var(--s4) var(--s7)}
+  .controls{grid-template-columns:1fr;gap:var(--s2)}
+  .filters{grid-column:1;grid-template-columns:1fr 1fr}
+  .view{grid-column:1;justify-self:stretch}
+  .view select{width:100%}
+  .selectionbar{flex-direction:column;align-items:stretch;gap:var(--s2)}
+  .tally{justify-content:flex-start}
+  .resultsheet{border:0;background:transparent;border-radius:0}
+  table,tbody,tr,td{display:block;width:100%}
+  thead{display:none}
+  tr.group-row td{
+    position:static;background:transparent;border:0;
+    padding:var(--s5) 0 var(--s2);
+  }
+  tbody tr.result{
+    background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);
+    padding:var(--s3);margin-bottom:var(--s2);position:relative;
+  }
+  tbody tr.result td{border:0;padding:2px 0}
+  td[data-label]:not(.cell-case):not(.cell-select){display:flex;gap:var(--s2);align-items:baseline}
+  td[data-label]:not(.cell-case):not(.cell-select)::before{
+    content:attr(data-label);color:var(--muted);font-size:11px;
+    text-transform:uppercase;letter-spacing:.05em;min-width:64px;flex-shrink:0;
+  }
+  .cell-case{padding-bottom:var(--s2) !important;padding-right:44px !important}
+  .cell-select{position:absolute;top:var(--s2);right:var(--s2);width:auto;padding:0}
+  .cell-select input{width:24px;height:24px}
+  .cell-case .preview{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;line-clamp:2;-webkit-box-orient:vertical}
+}
 </style>
 </head>
 <body>
 <header>
-  <div>
+  <div class="identity">
     <h1>Agent Skill Eval Dashboard</h1>
     <div class="subtitle" id="repoMeta">Loading…</div>
   </div>
@@ -73,24 +230,32 @@ textarea.code{min-height:420px;font-family:ui-monospace,SFMono-Regular,Menlo,mon
 <main>
   <section class="metrics" id="metrics"></section>
 
-  <section class="toolbar">
-    <input id="search" placeholder="Search case, skill, output…" />
-    <select id="agentFilter"><option value="">All agents</option></select>
-    <select id="modelFilter"><option value="">All models</option></select>
-    <select id="caseFilter"><option value="">All test cases</option></select>
-    <select id="timeFilter">
-      <option value="">All time</option><option value="1">Last hour</option><option value="24">Last 24h</option>
-      <option value="168">Last 7d</option><option value="720">Last 30d</option>
-    </select>
-    <select id="groupBy">
-      <option value="case">Group by test case</option><option value="agent">Group by agent</option>
-      <option value="model">Group by model</option><option value="none">No grouping</option>
-    </select>
+  <section class="controls">
+    <input id="search" placeholder="Search case, skill, output…" aria-label="Search results" />
+    <div class="filters">
+      <select id="agentFilter" aria-label="Filter by agent"><option value="">All agents</option></select>
+      <select id="modelFilter" aria-label="Filter by model"><option value="">All models</option></select>
+      <select id="caseFilter" aria-label="Filter by test case"><option value="">All test cases</option></select>
+      <select id="timeFilter" aria-label="Filter by time">
+        <option value="">All time</option><option value="1">Last hour</option><option value="24">Last 24h</option>
+        <option value="168">Last 7d</option><option value="720">Last 30d</option>
+      </select>
+    </div>
+    <div class="view">
+      <select id="groupBy" aria-label="Group results by">
+        <option value="case">Group by test case</option><option value="agent">Group by agent</option>
+        <option value="model">Group by model</option><option value="none">No grouping</option>
+      </select>
+    </div>
   </section>
 
-  <div class="secondarybar">
-    <label><input type="checkbox" id="selectVisible" style="width:auto"> Select visible</label>
-    <div class="small"><span id="visibleCount">0</span> visible · <span id="selectedCount">0</span> selected · auto-refresh <input id="autoRefresh" type="checkbox" checked style="width:auto"></div>
+  <div class="selectionbar" id="selectionBar">
+    <label class="pick"><input type="checkbox" id="selectVisible"> Select visible</label>
+    <div class="tally">
+      <span><b id="selectedCount">0</b> selected</span>
+      <span><b id="visibleCount">0</b> visible</span>
+      <label><input id="autoRefresh" type="checkbox" checked> auto-refresh</label>
+    </div>
   </div>
 
   <section id="results"></section>
@@ -109,8 +274,8 @@ textarea.code{min-height:420px;font-family:ui-monospace,SFMono-Regular,Menlo,mon
       <label>Model (optional)<input id="runModel" placeholder="provider/model or CLI model id"></label>
       <label>Timeout per eval (ms)<input id="runTimeout" type="number" value="180000"></label>
     </div>
-    <div class="section"><label><input type="checkbox" id="runAll" style="width:auto"> Run all cases</label></div>
-    <div class="section"><h3>Cases</h3><div id="runCases"></div></div>
+    <div class="section"><label class="pick"><input type="checkbox" id="runAll"> Run all cases</label></div>
+    <div class="section"><h3>Cases</h3><div class="caselist" id="runCases"></div></div>
     <div class="actions"><button id="startRun" class="primary">Start run</button></div>
     <div class="section"><pre id="runOutput">No run started.</pre></div>
   </div>
@@ -124,7 +289,7 @@ textarea.code{min-height:420px;font-family:ui-monospace,SFMono-Regular,Menlo,mon
       <label>Judge model (optional)<input id="judgeModel" placeholder="model id"></label>
       <label>Timeout per result (ms)<input id="judgeTimeout" type="number" value="180000"></label>
     </div>
-    <p class="small">The judge receives only the stored result, rubric, and reason. Its verdict is appended to <code>judgments[]</code> in the original result JSON.</p>
+    <p class="small" style="margin:var(--s3) 0 0">The judge receives only the stored result, rubric, and reason. Its verdict is appended to <code>judgments[]</code> in the original result JSON.</p>
     <div class="actions"><button id="startJudge" class="primary">Judge selected</button></div>
     <div class="section"><pre id="judgeOutput">No judging started.</pre></div>
   </div>
@@ -134,7 +299,7 @@ textarea.code{min-height:420px;font-family:ui-monospace,SFMono-Regular,Menlo,mon
   <div class="modal-head"><strong id="editCaseTitle">Edit eval case</strong><button onclick="editCaseDialog.close()">Close</button></div>
   <div class="modal-body">
     <textarea id="caseEditor" class="code"></textarea>
-    <div class="actions" style="margin-top:10px"><button id="saveCase" class="primary">Save case</button></div>
+    <div class="actions"><button id="saveCase" class="primary">Save case</button></div>
   </div>
 </dialog>
 
@@ -183,10 +348,22 @@ function toast(msg) {
   setTimeout(()=>$('toast').style.display='none', 2400);
 }
 
+// Sticky offsets are measured, never assumed: the header grows when paths wrap.
+const header = document.querySelector('header');
+const syncHeaderHeight = () => document.documentElement.style.setProperty('--header-h', `${Math.round(header.getBoundingClientRect().height)}px`);
+function syncTheadHeight() {
+  const thead = document.querySelector('#results thead');
+  if (thead) document.documentElement.style.setProperty('--thead-h', `${Math.round(thead.getBoundingClientRect().height)}px`);
+}
+new ResizeObserver(syncHeaderHeight).observe(header);
+syncHeaderHeight();
+
 async function refresh() {
   const [r,c,m] = await Promise.all([api('/api/results'),api('/api/cases'),api('/api/meta')]);
   results = r.results; cases = c.cases; meta = m;
-  $('repoMeta').textContent = `${meta.repoRoot} · ${meta.resultsRoot} · runner: ${meta.runner || 'not found'}`;
+  const tail = (p, n=2) => String(p||'').split('/').filter(Boolean).slice(-n).join('/') || '—';
+  $('repoMeta').textContent = `${tail(meta.repoRoot,1)} · ${tail(meta.resultsRoot)} · runner: ${meta.runner ? tail(meta.runner) : 'not found'}`;
+  $('repoMeta').title = `${meta.repoRoot} · ${meta.resultsRoot} · runner: ${meta.runner || 'not found'}`;
   fillFilters(); render(); renderRunCases();
 }
 
@@ -220,13 +397,23 @@ function filtered() {
 function renderMetrics(view) {
   const judged=view.filter(r=>latestJudgment(r)?.verdict);
   const passed=judged.filter(r=>latestJudgment(r).verdict.pass).length;
+  const failed=judged.length-passed;
   const execErrors=view.filter(r=>r.exitCode!==0).length;
-  const passRate=judged.length ? Math.round(passed/judged.length*100)+'%' : '—';
-  const cards=[
-    [view.length,'Runs'], [uniq(view.map(r=>r.id)).length,'Cases'], [judged.length,'Judged'],
-    [passRate,'Pass rate'], [execErrors,'Execution errors'], [uniq(view.map(modelOf)).length,'Models']
-  ];
-  $('metrics').innerHTML=cards.map(([v,l])=>`<div class="metric"><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('');
+  const rate=judged.length ? Math.round(passed/judged.length*100) : null;
+  const rateCls=rate===null ? 'muted' : rate>=80 ? 'good' : rate>=50 ? 'warn' : 'bad';
+  $('metrics').innerHTML=`
+    <div class="metric lead">
+      <b class="${rateCls}">${rate===null?'—':rate+'%'}</b>
+      <span>Pass rate</span>
+      <div class="foot">${passed} passed of ${judged.length} judged${judged.length<view.length?` · ${view.length-judged.length} unjudged`:''}</div>
+    </div>
+    <div class="metric"><b class="${failed?'bad':''}">${failed}</b><span>Failing</span></div>
+    <div class="metric"><b class="${execErrors?'bad':''}">${execErrors}</b><span>Execution errors</span></div>
+    <div class="statstrip">
+      <div class="stat"><span>Runs</span><b>${view.length}</b></div>
+      <div class="stat"><span>Cases</span><b>${uniq(view.map(r=>r.id)).length}</b></div>
+      <div class="stat"><span>Models</span><b>${uniq(view.map(modelOf)).length}</b></div>
+    </div>`;
 }
 
 function groupKey(r, key) {
@@ -239,6 +426,7 @@ function groupKey(r, key) {
 function render() {
   const view=filtered(); renderMetrics(view);
   $('visibleCount').textContent=view.length; $('selectedCount').textContent=selected.size;
+  $('selectionBar').classList.toggle('armed', selected.size>0);
   const groupBy=$('groupBy').value;
   const groups=new Map();
   for(const r of view) {
@@ -246,27 +434,47 @@ function render() {
     if(!groups.has(k)) groups.set(k,[]);
     groups.get(k).push(r);
   }
-  if(!view.length){ $('results').innerHTML='<div class="empty">No eval results match these filters.</div>'; return; }
-  $('results').innerHTML=[...groups.entries()].map(([key,items])=>`
-    <div class="group">
-      ${groupBy!=='none'?`<div class="group-title"><strong>${esc(key)}</strong><span class="count">${items.length} runs</span></div>`:''}
+  if(!view.length){
+    $('results').innerHTML='<div class="empty"><strong>No eval results match these filters.</strong>Clear a filter, or run evals to produce results.</div>';
+    return;
+  }
+  // One table for every group: shared column widths keep the scan vertical.
+  const body=[...groups.entries()].map(([key,items])=>`
+    ${groupBy!=='none'?`<tr class="group-row"><td colspan="7"><div class="group-head"><span>${esc(key)}</span><span class="count">${items.length} runs</span></div></td></tr>`:''}
+    ${items.map(rowHtml).join('')}`).join('');
+  $('results').innerHTML=`
+    <div class="resultsheet">
       <table>
-        <thead><tr><th></th><th>Status</th><th>Case</th><th>Agent</th><th>Model</th><th>Score</th><th>Started</th><th>Output</th></tr></thead>
-        <tbody>${items.map(rowHtml).join('')}</tbody>
+        <colgroup>
+          <col style="width:44px"><col style="width:120px"><col><col style="width:110px">
+          <col style="width:150px"><col style="width:74px"><col style="width:170px">
+        </colgroup>
+        <thead><tr>
+          <th></th><th>Status</th><th>Case</th><th>Agent</th>
+          <th>Model</th><th>Score</th><th>Started</th>
+        </tr></thead>
+        <tbody>${body}</tbody>
       </table>
-    </div>`).join('');
+    </div>`;
+  syncTheadHeight();
 }
 
 function rowHtml(r) {
   const s=statusOf(r), checked=selected.has(r._file)?'checked':'';
-  const preview=stripAnsi(r.stdout||r.stderr||'').replace(/\s+/g,' ').slice(0,140);
-  return `<tr>
-    <td><input type="checkbox" style="width:auto" ${checked} onchange="toggleSelected('${encodeURIComponent(r._file)}',this.checked);event.stopPropagation()"></td>
-    <td class="${s.cls}">${esc(s.text)}</td>
-    <td class="clickable" onclick="openDetail('${encodeURIComponent(r._file)}')"><strong>${esc(r.id)}</strong><div class="small">${esc(r.skill||'')}</div></td>
-    <td>${esc(r.agent||'—')}</td><td>${esc(modelOf(r))}</td><td>${esc(scoreOf(r))}</td>
-    <td>${esc(when(r.startedAt))}</td>
-    <td class="clickable" onclick="openDetail('${encodeURIComponent(r._file)}')"><span class="small">${esc(preview||'No output')}</span></td>
+  const preview=stripAnsi(r.stdout||r.stderr||'').replace(/\s+/g,' ').slice(0,180);
+  const open=`onclick="openDetail('${encodeURIComponent(r._file)}')"`;
+  return `<tr class="result">
+    <td class="cell-select"><input type="checkbox" aria-label="Select ${esc(r.id)}" ${checked} onchange="toggleSelected('${encodeURIComponent(r._file)}',this.checked);event.stopPropagation()"></td>
+    <td class="${s.cls}" data-label="Status">${esc(s.text)}</td>
+    <td class="cell-case clickable" ${open}>
+      <strong>${esc(r.id)}</strong>
+      <div class="skill">${esc(r.skill||'')}</div>
+      <div class="preview">${esc(preview||'No output')}</div>
+    </td>
+    <td class="truncate" data-label="Agent">${esc(r.agent||'—')}</td>
+    <td class="truncate" data-label="Model">${esc(modelOf(r))}</td>
+    <td data-label="Score">${esc(scoreOf(r))}</td>
+    <td class="small" data-label="Started">${esc(when(r.startedAt))}</td>
   </tr>`;
 }
 window.toggleSelected=(encoded,on)=>{ const f=decodeURIComponent(encoded); on?selected.add(f):selected.delete(f); render(); };
@@ -321,7 +529,7 @@ window.editResultMeta=async(encoded)=>{
 };
 
 function renderRunCases(){
-  $('runCases').innerHTML=cases.map(c=>`<label style="display:block;padding:4px 0"><input data-run-case type="checkbox" style="width:auto" value="${esc(c.id)}"> <strong>${esc(c.id)}</strong> <span class="small">${esc(c.skill||'')} · ${esc(c.category||'')}</span></label>`).join('');
+  $('runCases').innerHTML=cases.map(c=>`<label><input data-run-case type="checkbox" value="${esc(c.id)}"> <strong>${esc(c.id)}</strong> <span class="small">${esc(c.skill||'')} · ${esc(c.category||'')}</span></label>`).join('');
 }
 
 $('refreshBtn').onclick=()=>refresh().catch(e=>toast(e.message));
