@@ -222,6 +222,7 @@ textarea.code{min-height:420px;font-family:ui-monospace,SFMono-Regular,Menlo,mon
   <div class="actions">
     <button id="refreshBtn">Refresh</button>
     <button id="exportBtn">Export selected</button>
+    <button id="deleteBtn" class="danger">Delete selected</button>
     <button id="judgeBtn">Judge selected</button>
     <button id="runBtn" class="primary">Run evals</button>
   </div>
@@ -465,7 +466,10 @@ function rowHtml(r) {
   const open=`onclick="openDetail('${encodeURIComponent(r._file)}')"`;
   return `<tr class="result">
     <td class="cell-select"><input type="checkbox" aria-label="Select ${esc(r.id)}" ${checked} onchange="toggleSelected('${encodeURIComponent(r._file)}',this.checked);event.stopPropagation()"></td>
-    <td class="${s.cls}" data-label="Status">${esc(s.text)}</td>
+    <td class="${s.cls}" data-label="Status">
+      <div>${esc(s.text)}</div>
+      ${r.exitCode !== 0 ? `<button class="btn small" style="display:inline-block;padding:2px 6px;margin-top:4px;font-size:11px" onclick="retryAndReplace('${encodeURIComponent(r._file)}');event.stopPropagation()" title="Retry and replace this failed run">Retry</button>` : ''}
+    </td>
     <td class="cell-case clickable" ${open}>
       <strong>${esc(r.id)}</strong>
       <div class="skill">${esc(r.skill||'')}</div>
@@ -496,9 +500,11 @@ window.openDetail=(encoded)=>{
       </div></div>
     </div>
     <div class="actions">
-      <button onclick="rerun('${encodeURIComponent(r.id)}','${encodeURIComponent(r.agent)}','${encodeURIComponent(r.model||'')}')">Rerun same eval</button>
+      <button class="primary" onclick="retryAndReplace('${encodeURIComponent(r._file)}')">Retry & replace this result</button>
+      <button onclick="rerun('${encodeURIComponent(r.id)}','${encodeURIComponent(r.agent)}','${encodeURIComponent(r.model||'')}')">Rerun dialog</button>
       ${caseDef?`<button onclick="editCase('${encodeURIComponent(r.id)}')">Edit eval case</button>`:''}
       <button onclick="editResultMeta('${encodeURIComponent(r._file)}')">Edit notes/tags/model</button>
+      <button class="danger" onclick="deleteResult('${encodeURIComponent(r._file)}')">Delete</button>
     </div>
     ${j?`<div class="section"><h3>Latest judgment</h3><pre>${esc(JSON.stringify(j,null,2))}</pre></div>`:''}
     <div class="section"><h3>Rubric</h3><pre>${esc(JSON.stringify(r.rubric||{},null,2))}</pre></div>
@@ -507,6 +513,34 @@ window.openDetail=(encoded)=>{
     <div class="section"><h3>stderr / logs</h3><pre>${esc(stripAnsi(r.stderr||''))}</pre></div>
     <details class="section"><summary>Raw result JSON</summary><pre>${esc(JSON.stringify(r,null,2))}</pre></details>`;
   detailDialog.showModal();
+};
+
+window.retryAndReplace=async(encoded)=>{
+  const file=decodeURIComponent(encoded);
+  if(!confirm('Retry this eval now? On successful completion, this previous result file will be deleted and replaced.')) return;
+  toast('Retrying eval in background…');
+  try{
+    const out=await api('/api/results/retry',{method:'POST',body:JSON.stringify({file})});
+    if(out.ok){
+      toast('Retry completed successfully and replaced previous result!');
+      if(detailDialog.open) detailDialog.close();
+    } else {
+      toast('Retry finished with exit code ' + (out.execution?.exitCode ?? 'non-zero'));
+    }
+    await refresh();
+  }catch(e){toast(e.message)}
+};
+
+window.deleteResult=async(encoded)=>{
+  const file=decodeURIComponent(encoded);
+  if(!confirm('Delete this eval result file?')) return;
+  try{
+    await api('/api/results/delete',{method:'POST',body:JSON.stringify({file})});
+    selected.delete(file);
+    toast('Result deleted');
+    if(detailDialog.open) detailDialog.close();
+    await refresh();
+  }catch(e){toast(e.message)}
 };
 
 window.rerun=(caseId,agent,model)=>{
@@ -533,6 +567,16 @@ function renderRunCases(){
 }
 
 $('refreshBtn').onclick=()=>refresh().catch(e=>toast(e.message));
+$('deleteBtn').onclick=async()=>{
+  if(!selected.size) return toast('Select result(s) first');
+  if(!confirm(`Delete ${selected.size} selected result file(s)?`)) return;
+  try{
+    await api('/api/results/delete',{method:'POST',body:JSON.stringify({files:[...selected]})});
+    selected.clear();
+    toast('Selected results deleted');
+    await refresh();
+  }catch(e){toast(e.message)}
+};
 $('runBtn').onclick=()=>runDialog.showModal();
 $('judgeBtn').onclick=()=>{ if(!selected.size)return toast('Select result(s) first'); judgeDialog.showModal(); };
 $('exportBtn').onclick=()=>{

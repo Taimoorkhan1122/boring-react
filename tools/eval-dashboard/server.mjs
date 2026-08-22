@@ -400,6 +400,61 @@ async function handleApi(req, res, url) {
     return sendJson(res, 200, { ok: true });
   }
 
+  if (req.method === 'POST' && url.pathname === '/api/results/retry') {
+    const body = await readBody(req);
+    const relative = body.file;
+    if (!relative) throw new Error('file is required.');
+    const file = resultPathFromRelative(relative);
+    const result = safeJsonParse(fs.readFileSync(file, 'utf8'));
+    if (!result) throw new Error('Invalid result JSON.');
+    const runner = findRunner();
+    if (!runner) throw new Error('Could not locate run-agent.mjs. Set EVAL_RUNNER.');
+
+    const isBaseline = result.variant === 'baseline' || relative.includes('-baseline');
+    const timeoutMs = Number(body.timeoutMs || 180000);
+    const args = [runner, '--agent', result.agent, '--case', result.id, '--timeout-ms', String(timeoutMs)];
+    if (isBaseline) args.push('--baseline');
+    if (result.model) args.push('--model', result.model);
+
+    const exec = await runProcess(process.execPath, args, { timeoutMs: timeoutMs + 5000 });
+
+    let oldAction = 'kept';
+    if (exec.exitCode === 0 && fs.existsSync(file)) {
+      if (body.archive) {
+        const archiveDir = path.join(resultsRoot, '.archive');
+        fs.mkdirSync(archiveDir, { recursive: true });
+        const archivePath = path.join(archiveDir, path.basename(file));
+        fs.renameSync(file, archivePath);
+        oldAction = 'archived';
+      } else {
+        fs.unlinkSync(file);
+        oldAction = 'deleted';
+      }
+    }
+
+    return sendJson(res, 200, { ok: exec.exitCode === 0, oldAction, execution: exec });
+  }
+
+  if (req.method === 'POST' && url.pathname === '/api/results/delete') {
+    const body = await readBody(req);
+    const files = Array.isArray(body.files) ? body.files : (body.file ? [body.file] : []);
+    if (!files.length) throw new Error('files array is required.');
+    for (const relFile of files) {
+      const file = resultPathFromRelative(relFile);
+      if (fs.existsSync(file)) {
+        if (body.archive) {
+          const archiveDir = path.join(resultsRoot, '.archive');
+          fs.mkdirSync(archiveDir, { recursive: true });
+          const archivePath = path.join(archiveDir, path.basename(file));
+          fs.renameSync(file, archivePath);
+        } else {
+          fs.unlinkSync(file);
+        }
+      }
+    }
+    return sendJson(res, 200, { ok: true, count: files.length });
+  }
+
   sendJson(res, 404, { error: 'Not found' });
 }
 
