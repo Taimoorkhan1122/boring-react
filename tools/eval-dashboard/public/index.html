@@ -57,7 +57,7 @@ main{padding:var(--s5) var(--s5) var(--s7);max-width:1680px;margin:0 auto}
 /* ── Metrics: one lead figure, two exception counts, a compact stat strip ─ */
 .metrics{
   display:grid;
-  grid-template-columns:minmax(230px,1.15fr) minmax(150px,.8fr) minmax(150px,.8fr) minmax(230px,1fr);
+  grid-template-columns:minmax(210px,1fr) minmax(210px,1fr) minmax(140px,0.7fr) minmax(220px,1fr);
   gap:var(--s2);margin-bottom:var(--s5);align-items:stretch;
 }
 .metric{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:var(--s4) var(--s4) var(--s3);display:flex;flex-direction:column;justify-content:center;gap:2px;min-width:0}
@@ -497,18 +497,28 @@ function renderMetrics(view) {
   const passed=judged.filter(r=>latestJudgment(r).verdict.pass).length;
   const failed=judged.length-passed;
   const execErrors=view.filter(r=>r.exitCode!==0).length;
-  const rate=judged.length ? Math.round(passed/judged.length*100) : null;
-  const rateCls=rate===null ? 'muted' : rate>=80 ? 'good' : rate>=50 ? 'warn' : 'bad';
+  const passRate=judged.length ? Math.round(passed/judged.length*100) : null;
+  const failRate=judged.length ? Math.round(failed/judged.length*100) : null;
+  const passRateCls=passRate===null ? 'muted' : passRate>=80 ? 'good' : passRate>=50 ? 'warn' : 'bad';
+  const failRateCls=failRate===null ? 'muted' : failRate===0 ? 'good' : failRate>30 ? 'bad' : 'warn';
   const baselineRuns = view.filter(r => variantOf(r) === 'baseline').length;
   const skillRuns = view.filter(r => variantOf(r) === 'with-skill').length;
   $('metrics').innerHTML=`
     <div class="metric lead">
-      <b class="${rateCls}">${rate===null?'—':rate+'%'}</b>
-      <span>Pass rate</span>
+      <b class="${passRateCls}">${passRate===null?'—':passRate+'%'}</b>
+      <span>Success rate (pass)</span>
       <div class="foot">${passed} passed of ${judged.length} judged${judged.length<view.length?` · ${view.length-judged.length} unjudged`:''}</div>
     </div>
-    <div class="metric"><b class="${failed?'bad':''}">${failed}</b><span>Failing</span></div>
-    <div class="metric"><b class="${execErrors?'bad':''}">${execErrors}</b><span>Execution errors</span></div>
+    <div class="metric lead">
+      <b class="${failRateCls}">${failRate===null?'—':failRate+'%'}</b>
+      <span>Failure rate</span>
+      <div class="foot">${failed} failed of ${judged.length} judged</div>
+    </div>
+    <div class="metric">
+      <b class="${execErrors?'bad':''}">${execErrors}</b>
+      <span>Execution errors</span>
+      <div class="foot">${execErrors?'Process crashes/non-zero':'0 process crashes'}</div>
+    </div>
     <div class="statstrip">
       <div class="stat"><span>Runs</span><b>${view.length}</b></div>
       <div class="stat"><span>Skill / Base</span><b>${skillRuns} / ${baselineRuns}</b></div>
@@ -751,6 +761,19 @@ window.openDetail=(encoded)=>{
   const file=decodeURIComponent(encoded);
   currentDetailFile=file;
   const r=results.find(x=>x._file===file); if(!r)return;
+
+  const bodyEl = $('detailBody');
+  const prevScrollTop = bodyEl ? bodyEl.scrollTop : 0;
+  const openDetails = new Set(
+    bodyEl ? [...bodyEl.querySelectorAll('details')].filter(d => d.open).map(d => d.querySelector('summary')?.textContent.trim()).filter(Boolean) : []
+  );
+  const preScrolls = new Map();
+  if (bodyEl) {
+    bodyEl.querySelectorAll('pre').forEach((pre, i) => {
+      if (pre.scrollTop > 0 || pre.scrollLeft > 0) preScrolls.set(i, { top: pre.scrollTop, left: pre.scrollLeft });
+    });
+  }
+
   const s=statusOf(r), j=latestJudgment(r), caseDef=cases.find(c=>c.id===r.id);
   const activeRetry=activeRetries[r._file];
   const activeJudge=activeJudgments[r._file];
@@ -809,6 +832,19 @@ window.openDetail=(encoded)=>{
     <div class="section"><h3>stdout</h3><pre>${esc(stripAnsi(r.stdout||''))}</pre></div>
     <div class="section"><h3>stderr / logs</h3><pre>${esc(stripAnsi(r.stderr||''))}</pre></div>
     <details class="section"><summary>Raw result JSON</summary><pre>${esc(JSON.stringify(r,null,2))}</pre></details>`;
+
+  if (openDetails.size > 0) {
+    bodyEl.querySelectorAll('details').forEach(d => {
+      const summaryText = d.querySelector('summary')?.textContent.trim();
+      if (summaryText && openDetails.has(summaryText)) d.open = true;
+    });
+  }
+  if (prevScrollTop > 0) bodyEl.scrollTop = prevScrollTop;
+  preScrolls.forEach((pos, i) => {
+    const pre = bodyEl.querySelectorAll('pre')[i];
+    if (pre) { pre.scrollTop = pos.top; pre.scrollLeft = pos.left; }
+  });
+
   if(!detailDialog.open) detailDialog.showModal();
 };
 detailDialog.addEventListener('close', () => { currentDetailFile = null; });
