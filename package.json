@@ -1,7 +1,7 @@
 {
   "name": "boring-react",
   "version": "1.0.0",
-  "private": true,
+  "private": false,
   "description": "Agent Skills that make coding agents write boring, production-grade React",
   "type": "module",
   "engines": {
