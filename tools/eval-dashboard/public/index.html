@@ -320,6 +320,13 @@ textarea.code{min-height:420px;font-family:ui-monospace,SFMono-Regular,Menlo,mon
       <select id="commitFilter" aria-label="Filter by commit/version"><option value="">All versions / commits</option></select>
       <select id="modelFilter" aria-label="Filter by model"><option value="">All models</option></select>
       <select id="caseFilter" aria-label="Filter by test case"><option value="">All test cases</option></select>
+      <select id="judgeFilter" aria-label="Filter by judgment status">
+        <option value="">All judgment states</option>
+        <option value="judged">Judged only</option>
+        <option value="unjudged">Unjudged only</option>
+        <option value="passed">Judged: Passed</option>
+        <option value="failed">Judged: Failed</option>
+      </select>
       <select id="timeFilter" aria-label="Filter by time">
         <option value="">All time</option><option value="1">Last hour</option><option value="24">Last 24h</option>
         <option value="168">Last 7d</option><option value="720">Last 30d</option>
@@ -425,6 +432,7 @@ function syncUrlToState() {
   const p = new URLSearchParams(window.location.search);
   if (p.has('q')) $('search').value = p.get('q');
   if (p.has('variant')) $('variantFilter').value = p.get('variant');
+  if (p.has('judge')) $('judgeFilter').value = p.get('judge');
   if (p.has('time')) $('timeFilter').value = p.get('time');
   if (p.has('groupBy')) $('groupBy').value = p.get('groupBy');
 
@@ -444,6 +452,8 @@ function syncStateToUrl() {
   if (agent) p.set('agent', agent);
   const variant = $('variantFilter').value;
   if (variant) p.set('variant', variant);
+  const judge = $('judgeFilter').value;
+  if (judge) p.set('judge', judge);
   const commit = $('commitFilter').value;
   if (commit) p.set('commit', commit);
   const model = $('modelFilter').value;
@@ -701,7 +711,7 @@ function fillFilters() {
 function filtered() {
   const q=$('search').value.trim().toLowerCase();
   const agent=$('agentFilter').value, variant=$('variantFilter').value, model=$('modelFilter').value, caseId=$('caseFilter').value;
-  const commit=$('commitFilter').value;
+  const commit=$('commitFilter').value, judge=$('judgeFilter').value;
   const hours=Number($('timeFilter').value||0), cutoff=hours ? Date.now()-hours*3600e3 : 0;
   return results.filter(r=>{
     if(agent && r.agent!==agent) return false;
@@ -717,6 +727,14 @@ function filtered() {
       }
     }
     if(cutoff && new Date(r.startedAt||r._mtime).getTime()<cutoff) return false;
+    if(judge) {
+      const lj = latestJudgment(r);
+      const hasVerdict = Boolean(lj?.verdict);
+      if(judge === 'judged' && !hasVerdict) return false;
+      if(judge === 'unjudged' && hasVerdict) return false;
+      if(judge === 'passed' && (!hasVerdict || !lj.verdict.pass)) return false;
+      if(judge === 'failed' && (!hasVerdict || lj.verdict.pass)) return false;
+    }
     if(q) {
       const vText = variantOf(r) === 'baseline' ? 'baseline no skills' : 'with skill skills';
       const cText = [r.commit, r.commitMsg, r.branch].filter(Boolean).join(' ');
@@ -1176,7 +1194,7 @@ function onFilterChange() {
   syncStateToUrl();
   render();
 }
-['search','agentFilter','variantFilter','commitFilter','modelFilter','caseFilter','timeFilter','groupBy'].forEach(id=>$(id).addEventListener(id==='search'?'input':'change', onFilterChange));
+['search','agentFilter','variantFilter','commitFilter','modelFilter','caseFilter','judgeFilter','timeFilter','groupBy'].forEach(id=>$(id).addEventListener(id==='search'?'input':'change', onFilterChange));
 window.addEventListener('popstate', () => {
   syncUrlToState();
   fillFilters();
