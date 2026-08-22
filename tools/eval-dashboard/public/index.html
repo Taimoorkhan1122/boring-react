@@ -777,6 +777,10 @@ function render() {
   const view=filtered(); renderMetrics(view);
   $('visibleCount').textContent=view.length; $('selectedCount').textContent=selected.size;
   $('selectionBar').classList.toggle('armed', selected.size>0);
+  const allVisibleSelected = view.length > 0 && view.every(r => selected.has(r._file));
+  const someVisibleSelected = view.length > 0 && view.some(r => selected.has(r._file));
+  $('selectVisible').checked = allVisibleSelected;
+  $('selectVisible').indeterminate = someVisibleSelected && !allVisibleSelected;
   const groupBy=$('groupBy').value;
   const groups=new Map();
   for(const r of view) {
@@ -1156,6 +1160,17 @@ $('exportBtn').onclick=()=>{
   const data=results.filter(r=>selected.has(r._file)); if(!data.length)return toast('Select result(s) first');
   const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
   const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='eval-results-export.json'; a.click(); URL.revokeObjectURL(a.href);
+};
+$('selectVisible').onchange=(e)=>{
+  const isChecked = e.target.checked;
+  for (const r of filtered()) {
+    if (isChecked) {
+      selected.add(r._file);
+    } else {
+      selected.delete(r._file);
+    }
+  }
+  render();
 };
 function onFilterChange() {
   syncStateToUrl();
