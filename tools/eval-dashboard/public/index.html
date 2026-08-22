@@ -231,6 +231,59 @@ textarea.code{min-height:420px;font-family:ui-monospace,SFMono-Regular,Menlo,mon
   .cell-select input{width:24px;height:24px}
   .cell-case .preview{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;line-clamp:2;-webkit-box-orient:vertical}
 }
+
+/* ── Task Drawer & Running Indicator ── */
+.task-indicator-btn{
+  display:inline-flex;align-items:center;gap:7px;padding:6px 12px;
+  border-radius:var(--radius-sm);background:#131a26;border:1px solid #23354d;
+  color:#cfe0ff;font-size:12.5px;font-weight:600;cursor:pointer;transition:all .15s ease;
+}
+.task-indicator-btn:hover{background:#1a2538;border-color:#35537d}
+.task-indicator-btn.active{background:#0e233d;border-color:#3875c7;color:#9ec5ff}
+.pulse-indicator{width:8px;height:8px;border-radius:50%;background:#4b5563;display:inline-block;flex-shrink:0}
+.pulse-indicator.running{
+  background:#38bdf8;box-shadow:0 0 0 0 rgba(56,189,248,.7);
+  animation:pulse-glow 1.6s infinite ease-out;
+}
+@keyframes pulse-glow{
+  0%{transform:scale(0.9);box-shadow:0 0 0 0 rgba(56,189,248,.7)}
+  70%{transform:scale(1.15);box-shadow:0 0 0 7px rgba(56,189,248,0)}
+  100%{transform:scale(0.9);box-shadow:0 0 0 0 rgba(56,189,248,0)}
+}
+
+.drawer-backdrop{
+  position:fixed;inset:0;background:rgba(0,0,0,.65);backdrop-filter:blur(4px);
+  z-index:900;opacity:0;pointer-events:none;transition:opacity .22s ease;
+}
+.drawer-backdrop.open{opacity:1;pointer-events:auto}
+.task-drawer{
+  position:fixed;top:0;right:0;bottom:0;width:min(620px,100vw);background:#0d1117;
+  border-left:1px solid var(--line);z-index:901;display:flex;flex-direction:column;
+  transform:translateX(100%);transition:transform .25s cubic-bezier(0.16,1,0.3,1);
+  box-shadow:-12px 0 32px rgba(0,0,0,.6);
+}
+.task-drawer.open{transform:translateX(0)}
+.task-drawer-head{
+  display:flex;justify-content:space-between;align-items:center;padding:var(--s4) var(--s5);
+  border-bottom:1px solid var(--line);background:#12161f;
+}
+.task-drawer-head h2{margin:0;font-size:16px;font-weight:700;display:flex;align-items:center;gap:8px}
+.task-drawer-body{flex:1;overflow-y:auto;padding:var(--s4);display:flex;flex-direction:column;gap:var(--s3)}
+.task-card{
+  background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);
+  padding:var(--s3) var(--s4);display:flex;flex-direction:column;gap:var(--s2);
+}
+.task-card.running{border-color:#2a4f82;background:#0c1626}
+.task-card.failed{border-color:#5e2727;background:#180d0d}
+.task-card.completed{border-color:#1c402a;background:#0a1710}
+.task-card-head{display:flex;justify-content:space-between;align-items:flex-start;gap:var(--s2)}
+.task-log-stream{
+  max-height:240px;overflow-y:auto;background:#06090e;border:1px solid #1a2230;
+  border-radius:var(--radius-sm);padding:8px 10px;font-family:var(--font-mono);
+  font-size:11.5px;line-height:1.45;color:#c0d1eb;white-space:pre-wrap;word-break:break-word;
+}
+.empty-tasks{padding:var(--s7) var(--s4);text-align:center;color:var(--muted);display:flex;flex-direction:column;gap:6px}
+.empty-tasks strong{color:var(--text);font-size:14px}
 </style>
 </head>
 <body>
@@ -240,6 +293,10 @@ textarea.code{min-height:420px;font-family:ui-monospace,SFMono-Regular,Menlo,mon
     <div class="subtitle" id="repoMeta">Loading…</div>
   </div>
   <div class="actions">
+    <button id="taskDrawerBtn" class="task-indicator-btn" title="View running tasks and live execution logs">
+      <span id="taskPulse" class="pulse-indicator"></span>
+      <span id="taskStatusText">Tasks</span>
+    </button>
     <button id="refreshBtn">Refresh</button>
     <button id="exportBtn">Export selected</button>
     <button id="deleteBtn" class="danger">Delete selected</button>
@@ -339,6 +396,18 @@ textarea.code{min-height:420px;font-family:ui-monospace,SFMono-Regular,Menlo,mon
   </div>
 </dialog>
 
+<div id="taskDrawerBackdrop" class="drawer-backdrop"></div>
+<aside id="taskDrawer" class="task-drawer" aria-label="Running tasks and live output">
+  <div class="task-drawer-head">
+    <h2><span>⚡</span> Tasks & Output Stream</h2>
+    <div style="display:flex;align-items:center;gap:10px;">
+      <span id="drawerRunningBadge" class="tag-badge" style="background:#132238;color:#7eb3ff;border:1px solid #28446e">0 running</span>
+      <button id="closeDrawerBtn" style="padding:4px 10px;font-size:12px;cursor:pointer;background:#1b2230;color:#c0d1eb;border:1px solid #2d3c52;border-radius:4px">Close ✕</button>
+    </div>
+  </div>
+  <div class="task-drawer-body" id="taskDrawerBody"></div>
+</aside>
+
 <div class="toast" id="toast"></div>
 
 <script>
@@ -348,6 +417,8 @@ let cases = [];
 let meta = {};
 let selected = new Set();
 let editingCaseId = null;
+let activeTasks = {};
+let isTaskDrawerOpen = false;
 
 function esc(value='') {
   return String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]));
@@ -370,6 +441,105 @@ function commitLabel(r) {
   const isHead = meta.git?.commit && (c === meta.git.commit || r.commitHash === meta.git.commitHash);
   const msg = r.commitMsg ? ` (${r.commitMsg.slice(0, 45)})` : '';
   return `${isHead ? 'HEAD ⭐ ' : ''}${c}${msg}`;
+}
+
+function openTaskDrawer() {
+  isTaskDrawerOpen = true;
+  $('taskDrawer').classList.add('open');
+  $('taskDrawerBackdrop').classList.add('open');
+  renderTaskDrawer();
+}
+
+function closeTaskDrawer() {
+  isTaskDrawerOpen = false;
+  $('taskDrawer').classList.remove('open');
+  $('taskDrawerBackdrop').classList.remove('open');
+}
+
+function renderTaskDrawer() {
+  const body = $('taskDrawerBody');
+  if (!body) return;
+  const tasks = Object.values(activeTasks);
+  const running = tasks.filter(t => t.status === 'running');
+  $('drawerRunningBadge').textContent = `${running.length} running`;
+  $('drawerRunningBadge').style.background = running.length ? '#132845' : '#141a24';
+  $('drawerRunningBadge').style.color = running.length ? '#7eb3ff' : '#8fa0b5';
+
+  if (!tasks.length) {
+    body.innerHTML = `
+      <div class="empty-tasks">
+        <strong>No active or recent tasks</strong>
+        <span>Background evaluation runs, retries, and LLM judging stream logs here live.</span>
+      </div>`;
+    return;
+  }
+
+  // Preserve log scroll positions by task ID
+  const scrollPositions = new Map();
+  body.querySelectorAll('[data-task-log]').forEach(el => {
+    const taskId = el.getAttribute('data-task-log');
+    const isAtBottom = el.scrollHeight - el.scrollTop <= el.clientHeight + 15;
+    scrollPositions.set(taskId, { isAtBottom, scrollTop: el.scrollTop });
+  });
+
+  // Sort tasks: running first, then latest startedAt
+  const sorted = [...tasks].sort((a, b) => {
+    if (a.status === 'running' && b.status !== 'running') return -1;
+    if (a.status !== 'running' && b.status === 'running') return 1;
+    return new Date(b.startedAt).getTime() - new Date(a.startedAt).getTime();
+  });
+
+  body.innerHTML = sorted.map(t => {
+    const isRunning = t.status === 'running';
+    const isSuccess = t.status === 'completed';
+    const typeCls = t.type === 'run' ? 'background:#132742;color:#7eb3ff;border:1px solid #234675'
+      : t.type === 'retry' ? 'background:#2d1f08;color:#e6a640;border:1px solid #573a0e'
+      : 'background:#241538;color:#cb94ff;border:1px solid #4a2973';
+
+    const statusBadge = isRunning
+      ? '<span class="tag-badge" style="background:#132238;color:#7eb3ff;border:1px solid #28446e;">⏳ Running…</span>'
+      : isSuccess
+      ? '<span class="tag-badge met">✓ Completed</span>'
+      : '<span class="tag-badge missed">✕ Failed</span>';
+
+    const rawLogs = (t.stdout || t.stderr || '').trim();
+    const cleanLogs = stripAnsi(rawLogs);
+
+    return `
+      <div class="task-card ${t.status}">
+        <div class="task-card-head">
+          <div style="display:flex;flex-direction:column;gap:4px;">
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+              <span class="tag-badge" style="${typeCls}">${esc(t.typeLabel || t.type)}</span>
+              <strong>${esc(t.title || t.id)}</strong>
+            </div>
+            <div class="small" style="color:var(--muted);display:flex;gap:8px;flex-wrap:wrap;">
+              <span>Agent: <code>${esc(t.agent)}</code></span>
+              <span>Model: <code>${esc(t.model)}</code></span>
+              ${t.durationMs ? `<span>Duration: <b>${Math.round(t.durationMs/1000)}s</b></span>` : `<span>Started: ${when(t.startedAt)}</span>`}
+            </div>
+          </div>
+          <div>${statusBadge}</div>
+        </div>
+        ${cleanLogs ? `
+          <pre class="task-log-stream" data-task-log="${esc(t.id)}">${esc(cleanLogs)}</pre>
+        ` : `
+          <div class="small" style="color:var(--muted);font-style:italic;padding:4px 0">Waiting for process output…</div>
+        `}
+      </div>
+    `;
+  }).join('');
+
+  // Restore or follow log streams
+  body.querySelectorAll('[data-task-log]').forEach(el => {
+    const taskId = el.getAttribute('data-task-log');
+    const pos = scrollPositions.get(taskId);
+    if (!pos || pos.isAtBottom) {
+      el.scrollTop = el.scrollHeight;
+    } else {
+      el.scrollTop = pos.scrollTop;
+    }
+  });
 }
 function modelOf(r) { return r.model || 'not recorded'; }
 function latestJudgment(r) { return Array.isArray(r.judgments) && r.judgments.length ? r.judgments[r.judgments.length-1] : null; }
@@ -419,6 +589,24 @@ async function refresh() {
   results = r.results; cases = c.cases; meta = m;
   activeRetries = r.activeRetries || {};
   activeJudgments = r.activeJudgments || {};
+  activeTasks = r.activeTasks || {};
+
+  const runningCount = Object.values(activeTasks).filter(t => t.status === 'running').length;
+  if (runningCount > 0) {
+    $('taskPulse').className = 'pulse-indicator running';
+    $('taskStatusText').textContent = `${runningCount} Running ⏳`;
+    $('taskDrawerBtn').classList.add('active');
+  } else {
+    $('taskPulse').className = 'pulse-indicator';
+    const totalCount = Object.keys(activeTasks).length;
+    $('taskStatusText').textContent = totalCount ? `Tasks (${totalCount})` : 'Tasks';
+    $('taskDrawerBtn').classList.remove('active');
+  }
+
+  if (isTaskDrawerOpen) {
+    renderTaskDrawer();
+  }
+
   const tail = (p, n=2) => String(p||'').split('/').filter(Boolean).slice(-n).join('/') || '—';
   const gitStr = meta.git?.commit ? ` · git: ${meta.git.commit}${meta.git.dirty ? '*' : ''}` : '';
   $('repoMeta').textContent = `${tail(meta.repoRoot,1)} · ${tail(meta.resultsRoot)} · runner: ${meta.runner ? tail(meta.runner) : 'not found'}${gitStr}`;
@@ -900,6 +1088,10 @@ function renderRunCases(){
   $('runCases').innerHTML=cases.map(c=>`<label><input data-run-case type="checkbox" value="${esc(c.id)}"> <strong>${esc(c.id)}</strong> <span class="small">${esc(c.skill||'')} · ${esc(c.category||'')}</span></label>`).join('');
 }
 
+$('taskDrawerBtn').onclick=()=>openTaskDrawer();
+$('closeDrawerBtn').onclick=()=>closeTaskDrawer();
+$('taskDrawerBackdrop').onclick=()=>closeTaskDrawer();
+
 $('refreshBtn').onclick=()=>refresh().catch(e=>toast(e.message));
 $('deleteBtn').onclick=async()=>{
   if(!selected.size) return toast('Select result(s) first');
@@ -927,6 +1119,8 @@ $('startRun').onclick=async()=>{
   const caseIds=[...document.querySelectorAll('[data-run-case]:checked')].map(x=>x.value);
   $('runOutput').textContent='Running…';
   try{
+    openTaskDrawer();
+    setTimeout(refresh, 200);
     const out=await api('/api/run',{method:'POST',body:JSON.stringify({
       agent:$('runAgent').value,model:$('runModel').value||null,timeoutMs:Number($('runTimeout').value),all,caseIds,skipPassed
     })});
@@ -938,6 +1132,8 @@ $('startJudge').onclick=async()=>{
   $('startJudge').textContent = 'Judging in progress… ⚖️';
   $('judgeOutput').textContent='Starting evaluation…';
   try{
+    openTaskDrawer();
+    setTimeout(refresh, 200);
     const out=await api('/api/judge',{method:'POST',body:JSON.stringify({
       files:[...selected],agent:$('judgeAgent').value,model:$('judgeModel').value||null,timeoutMs:Number($('judgeTimeout').value)
     })});
@@ -961,11 +1157,11 @@ $('saveCase').onclick=async()=>{
 };
 
 setInterval(()=>{
-  const hasActive = Object.keys(activeRetries).length > 0 || Object.keys(activeJudgments).length > 0;
-  if (hasActive || ($('autoRefresh').checked && ![runDialog,editCaseDialog].some(d=>d.open))) {
+  const hasActive = Object.values(activeTasks).some(t => t.status === 'running') || Object.keys(activeRetries).length > 0 || Object.keys(activeJudgments).length > 0;
+  if (hasActive || isTaskDrawerOpen || ($('autoRefresh').checked && ![runDialog,editCaseDialog].some(d=>d.open))) {
     refresh().catch(()=>{});
   }
-}, 1500);
+}, 1200);
 refresh().catch(e=>toast(e.message));
 </script>
 </body>

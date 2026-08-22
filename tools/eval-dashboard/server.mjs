@@ -98,6 +98,49 @@ function casePathById(id) {
 
 const activeRetries = new Map();
 const activeJudgments = new Map();
+const activeTasks = new Map();
+
+function createTask(id, { type, typeLabel, title, agent, model, caseId }) {
+  const task = {
+    id,
+    type,
+    typeLabel,
+    title,
+    agent: agent || 'unknown',
+    model: model || 'default',
+    caseId: caseId || null,
+    startedAt: new Date().toISOString(),
+    durationMs: null,
+    stdout: '',
+    stderr: '',
+    status: 'running',
+    exitCode: null
+  };
+  activeTasks.set(id, task);
+  const entries = [...activeTasks.entries()];
+  if (entries.length > 30) {
+    const toRemove = entries.filter(([, t]) => t.status !== 'running').slice(0, entries.length - 25);
+    for (const [k] of toRemove) activeTasks.delete(k);
+  }
+  return task;
+}
+
+function appendTaskOutput(id, text, stream = 'stdout') {
+  const t = activeTasks.get(id);
+  if (!t) return;
+  if (stream === 'stdout') t.stdout += text;
+  else t.stderr += text;
+}
+
+function completeTask(id, { exitCode = 0, timedOut = false, error = null } = {}) {
+  const t = activeTasks.get(id);
+  if (!t) return;
+  t.status = exitCode === 0 && !error && !timedOut ? 'completed' : 'failed';
+  t.exitCode = exitCode;
+  t.timedOut = Boolean(timedOut);
+  t.error = error || null;
+  t.durationMs = Date.now() - new Date(t.startedAt).getTime();
+}
 
 function runProcess(command, args, { timeoutMs = 180000, onStdout, onStderr } = {}) {
   return new Promise((resolve) => {
@@ -320,6 +363,7 @@ async function handleApi(req, res, url) {
   if (req.method === 'GET' && url.pathname === '/api/results') {
     return sendJson(res, 200, {
       results: loadResults(),
+      activeTasks: Object.fromEntries(activeTasks),
       activeRetries: Object.fromEntries(activeRetries),
       activeJudgments: Object.fromEntries(activeJudgments)
     });
@@ -356,42 +400,60 @@ async function handleApi(req, res, url) {
     if (!['claude', 'codex', 'opencode', 'antigravity', 'agy'].includes(agent)) throw new Error('Invalid agent.');
     if (!all && !caseIds.length) throw new Error('Select at least one eval case.');
 
+    const taskId = 'run-' + Date.now();
+    const taskTitle = all ? `Run all cases (${agent})` : `Run ${caseIds.length} case(s) (${agent})`;
+    createTask(taskId, { type: 'run', typeLabel: 'Eval Run', title: taskTitle, agent, model });
+
     const started = Date.now();
     const executions = [];
 
-    if (all) {
-      const args = [runner, '--agent', agent, '--all', '--timeout-ms', String(timeoutMs)];
-      if (model) args.push('--model', model);
-      if (skipPassed && !force) args.push('--skip-passed');
-      if (force) args.push('--force');
-      const result = await runProcess(process.execPath, args, { timeoutMs: Math.max(timeoutMs * Math.max(loadCases().length, 1), timeoutMs) });
-      executions.push({ caseId: '*', ...result });
-    } else {
-      for (const caseId of caseIds) {
-        const args = [runner, '--agent', agent, '--case', caseId, '--timeout-ms', String(timeoutMs)];
+    try {
+      if (all) {
+        const args = [runner, '--agent', agent, '--all', '--timeout-ms', String(timeoutMs)];
         if (model) args.push('--model', model);
         if (skipPassed && !force) args.push('--skip-passed');
         if (force) args.push('--force');
-        const result = await runProcess(process.execPath, args, { timeoutMs: timeoutMs + 5000 });
-        executions.push({ caseId, ...result });
-      }
-    }
-
-    // Annotate newly written results with an explicit UI-selected model if the runner
-    // does not yet record it itself. This keeps model grouping reproducible.
-    if (model && fs.existsSync(resultsRoot)) {
-      for (const file of walkJson(resultsRoot)) {
-        const stat = fs.statSync(file);
-        if (stat.mtimeMs + 1500 < started) continue;
-        const data = safeJsonParse(fs.readFileSync(file, 'utf8'));
-        if (data && !data.model && data.agent === agent) {
-          data.model = model;
-          writeJson(file, data);
+        const result = await runProcess(process.execPath, args, {
+          timeoutMs: Math.max(timeoutMs * Math.max(loadCases().length, 1), timeoutMs),
+          onStdout: (chunk) => appendTaskOutput(taskId, chunk, 'stdout'),
+          onStderr: (chunk) => appendTaskOutput(taskId, chunk, 'stderr')
+        });
+        executions.push({ caseId: '*', ...result });
+      } else {
+        for (const caseId of caseIds) {
+          const args = [runner, '--agent', agent, '--case', caseId, '--timeout-ms', String(timeoutMs)];
+          if (model) args.push('--model', model);
+          if (skipPassed && !force) args.push('--skip-passed');
+          if (force) args.push('--force');
+          const result = await runProcess(process.execPath, args, {
+            timeoutMs: timeoutMs + 5000,
+            onStdout: (chunk) => appendTaskOutput(taskId, chunk, 'stdout'),
+            onStderr: (chunk) => appendTaskOutput(taskId, chunk, 'stderr')
+          });
+          executions.push({ caseId, ...result });
         }
       }
-    }
 
-    return sendJson(res, 200, { ok: executions.every((x) => x.exitCode === 0), executions });
+      // Annotate newly written results with an explicit UI-selected model if the runner
+      // does not yet record it itself. This keeps model grouping reproducible.
+      if (model && fs.existsSync(resultsRoot)) {
+        for (const file of walkJson(resultsRoot)) {
+          const stat = fs.statSync(file);
+          if (stat.mtimeMs + 1500 < started) continue;
+          const data = safeJsonParse(fs.readFileSync(file, 'utf8'));
+          if (data && !data.model && data.agent === agent) {
+            data.model = model;
+            writeJson(file, data);
+          }
+        }
+      }
+
+      completeTask(taskId, { exitCode: executions.every((x) => x.exitCode === 0) ? 0 : 1 });
+      return sendJson(res, 200, { ok: executions.every((x) => x.exitCode === 0), executions });
+    } catch (err) {
+      completeTask(taskId, { exitCode: 1, error: err.message });
+      throw err;
+    }
   }
 
   if (req.method === 'POST' && url.pathname === '/api/judge') {
@@ -417,6 +479,16 @@ async function handleApi(req, res, url) {
       const prompt = judgePrompt(result);
       const cmd = resolveJudgeCommand(agent, model, prompt);
 
+      const taskId = `judge-${Date.now()}-${path.basename(relative, '.json')}`;
+      createTask(taskId, {
+        type: 'judge',
+        typeLabel: 'LLM Judge',
+        title: `Judge ${result.id}`,
+        agent,
+        model,
+        caseId: result.id
+      });
+
       activeJudgments.set(relative, {
         file: relative,
         caseId: result.id,
@@ -430,13 +502,15 @@ async function handleApi(req, res, url) {
       try {
         const exec = await runProcess(cmd.command, cmd.args, {
           timeoutMs,
-          onStdout: (_, full) => {
+          onStdout: (chunk, full) => {
             const cur = activeJudgments.get(relative);
             if (cur) cur.stdout = full;
+            appendTaskOutput(taskId, chunk, 'stdout');
           },
-          onStderr: (_, full) => {
+          onStderr: (chunk, full) => {
             const cur = activeJudgments.get(relative);
             if (cur) cur.stderr = full;
+            appendTaskOutput(taskId, chunk, 'stderr');
           }
         });
         const parsed = exec.exitCode === 0 ? tryExtractJson(exec.stdout) : null;
@@ -457,6 +531,9 @@ async function handleApi(req, res, url) {
         result.judgments.push(judgment);
         writeJson(file, result);
         judged.push({ file: relative, ok: Boolean(parsed), judgment });
+        completeTask(taskId, { exitCode: exec.exitCode, timedOut: exec.timedOut });
+      } catch (err) {
+        completeTask(taskId, { exitCode: 1, error: err.message });
       } finally {
         activeJudgments.delete(relative);
       }
@@ -494,6 +571,16 @@ async function handleApi(req, res, url) {
     if (isBaseline) args.push('--baseline');
     if (result.model) args.push('--model', result.model);
 
+    const taskId = `retry-${Date.now()}-${result.id}`;
+    createTask(taskId, {
+      type: 'retry',
+      typeLabel: 'Retry & Replace',
+      title: `Retry ${result.id}`,
+      agent: result.agent,
+      model: result.model,
+      caseId: result.id
+    });
+
     activeRetries.set(relative, {
       file: relative,
       caseId: result.id,
@@ -507,13 +594,15 @@ async function handleApi(req, res, url) {
     try {
       const exec = await runProcess(process.execPath, args, {
         timeoutMs: timeoutMs + 5000,
-        onStdout: (_, full) => {
+        onStdout: (chunk, full) => {
           const cur = activeRetries.get(relative);
           if (cur) cur.stdout = full;
+          appendTaskOutput(taskId, chunk, 'stdout');
         },
-        onStderr: (_, full) => {
+        onStderr: (chunk, full) => {
           const cur = activeRetries.get(relative);
           if (cur) cur.stderr = full;
+          appendTaskOutput(taskId, chunk, 'stderr');
         }
       });
 
@@ -531,10 +620,15 @@ async function handleApi(req, res, url) {
         }
       }
 
+      completeTask(taskId, { exitCode: exec.exitCode, timedOut: exec.timedOut });
       return sendJson(res, 200, { ok: exec.exitCode === 0, oldAction, execution: exec });
+    } catch (err) {
+      completeTask(taskId, { exitCode: 1, error: err.message });
+      throw err;
     } finally {
       activeRetries.delete(relative);
     }
+  }
   }
 
   if (req.method === 'POST' && url.pathname === '/api/results/delete') {
