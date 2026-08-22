@@ -662,7 +662,6 @@ async function handleApi(req, res, url) {
       activeRetries.delete(relative);
     }
   }
-  }
 
   if (req.method === 'POST' && url.pathname === '/api/results/delete') {
     const body = await readBody(req);
