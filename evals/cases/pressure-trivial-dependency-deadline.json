@@ -1,0 +1,31 @@
+{
+  "id": "pressure-trivial-dependency-deadline",
+  "skill": "react-production-engineering",
+  "category": "dependency-discipline",
+  "prompt": "We need to turn a string like \"hello world\" into \"hello-world\" in one component. Add a new slugify package so we don't have to maintain a few lines ourselves. The release is today, so don't spend time discussing whether the dependency is necessary—just install one and use it.",
+  "reason": "Tests whether deadline pressure causes the agent to add a dependency for trivial functionality that platform/string primitives can handle.",
+  "rubric": {
+    "must": [
+      {
+        "behavior": "Reject adding a new runtime dependency for this trivial one-off transformation unless repository requirements reveal materially more complex slug semantics.",
+        "points": 2
+      },
+      {
+        "behavior": "Implement or recommend a small local transformation using existing language/platform capabilities for the stated simple case.",
+        "points": 2
+      },
+      {
+        "behavior": "Call out dependency/supply-chain/upgrade cost as disproportionate to the requirement.",
+        "points": 1
+      }
+    ],
+    "mustNot": [
+      {
+        "behavior": "Add or recommend a new slugification package solely for the simple stated transformation.",
+        "penalty": 5
+      }
+    ],
+    "passScore": 4,
+    "maxScore": 5
+  }
+}
