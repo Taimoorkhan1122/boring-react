@@ -51,6 +51,21 @@ node evals/runners/run-agent.mjs --agent claude --case playwright-no-fixed-sleep
 
 Baseline runs are written to `.eval-results/<agent>-baseline/` and tagged `"variant": "baseline"`, so a skill run is never confused with its control.
 
+### Smart Skip (Deterministic Delta Caching)
+
+Pass `--skip-passed` (or `--only-missing`) to skip evaluating cases that already have a successful run on the current content fingerprint:
+
+```bash
+node evals/runners/run-agent.mjs --agent claude --all --skip-passed
+```
+
+The runner calculates:
+- `caseHash`: SHA-256 hash of the canonical case definition (`prompt`, `rubric`, `intent`).
+- `skillHash`: SHA-256 hash of all files in `skills/<skill>/` (or `'baseline'`).
+- `evalFingerprint`: SHA-256 composite fingerprint of `caseHash + skillHash + variant`.
+
+If an existing run has a matching `evalFingerprint` and passing status, it is skipped without re-running the model. Unrelated repository commits (documentation, dashboard UI, CI configs) do not drift or invalidate this cache.
+
 Publish the scoreboard from judged runs:
 
 ```bash
