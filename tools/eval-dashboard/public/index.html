@@ -301,7 +301,6 @@ textarea.code{min-height:420px;font-family:ui-monospace,SFMono-Regular,Menlo,mon
     <button id="exportBtn">Export selected</button>
     <button id="deleteBtn" class="danger">Delete selected</button>
     <button id="judgeBtn">Judge selected</button>
-    <button id="runSelectedBtn" class="primary">Run selected</button>
     <button id="runBtn" class="primary">Run evals</button>
   </div>
 </header>
@@ -676,7 +675,8 @@ async function refresh() {
   if ($('runCurrentCommit') && meta.git?.commit) {
     $('runCurrentCommit').textContent = `${meta.git.commit} (${meta.git.branch || 'HEAD'})`;
   }
-  fillFilters(); render(); renderRunCases();
+  fillFilters(); render();
+  if (!runDialog.open) renderRunCases();
   if (detailDialog.open && currentDetailFile) {
     window.openDetail(encodeURIComponent(currentDetailFile));
   }
@@ -1164,12 +1164,27 @@ window.editResultMeta=async(encoded)=>{
 };
 
 function renderRunCases(){
-  $('runCases').innerHTML=cases.map(c=>`<label><input data-run-case type="checkbox" value="${esc(c.id)}"> <strong>${esc(c.id)}</strong> <span class="small">${esc(c.skill||'')} · ${esc(c.category||'')}</span></label>`).join('');
+  const curChecked = new Set([...document.querySelectorAll('[data-run-case]:checked')].map(x=>x.value));
+  $('runCases').innerHTML=cases.map(c=>{
+    const checked = curChecked.has(c.id) ? 'checked' : '';
+    return `<label><input data-run-case type="checkbox" value="${esc(c.id)}" ${checked}> <strong>${esc(c.id)}</strong> <span class="small">${esc(c.skill||'')} · ${esc(c.category||'')}</span></label>`;
+  }).join('');
 }
 
 window.selectAllRunCases=(checked=true)=>{
   document.querySelectorAll('[data-run-case]').forEach(x=>x.checked=checked);
   if(checked) $('runAll').checked=false;
+};
+
+$('runAll').onchange = (e) => {
+  if (e.target.checked) {
+    document.querySelectorAll('[data-run-case]').forEach(x => { x.checked = false; });
+  }
+};
+$('runCases').onchange = (e) => {
+  if (e.target.matches('[data-run-case]') && e.target.checked) {
+    $('runAll').checked = false;
+  }
 };
 
 $('taskDrawerBtn').onclick=()=>openTaskDrawer();
@@ -1187,25 +1202,26 @@ $('deleteBtn').onclick=async()=>{
     await refresh();
   }catch(e){toast(e.message)}
 };
-$('runSelectedBtn').onclick=()=>{
-  if(!selected.size) return toast('Select result(s) first');
-  const selectedRecords=results.filter(r=>selected.has(r._file));
-  const targetCaseIds=new Set(selectedRecords.map(r=>r.id));
-  runDialog.showModal();
-  $('runAll').checked=false;
-  document.querySelectorAll('[data-run-case]').forEach(x=>{
-    x.checked=targetCaseIds.has(x.value);
-  });
-  const agents=uniq(selectedRecords.map(r=>r.agent).filter(Boolean));
-  if(agents.length===1) $('runAgent').value=agents[0];
-  const models=uniq(selectedRecords.map(r=>r.model).filter(Boolean));
-  if(models.length===1) $('runModel').value=models[0];
-};
 $('runBtn').onclick=()=>{
-  runDialog.showModal();
-  if(!selected.size) {
-    $('runAll').checked=true;
+  renderRunCases();
+  if(selected.size > 0) {
+    const selectedRecords = results.filter(r => selected.has(r._file));
+    const targetCaseIds = new Set(selectedRecords.map(r => r.id));
+    $('runAll').checked = false;
+    document.querySelectorAll('[data-run-case]').forEach(x => {
+      x.checked = targetCaseIds.has(x.value);
+    });
+    const agents = uniq(selectedRecords.map(r => r.agent).filter(Boolean));
+    if(agents.length === 1) $('runAgent').value = agents[0];
+    const models = uniq(selectedRecords.map(r => r.model).filter(Boolean));
+    if(models.length === 1) $('runModel').value = models[0];
+  } else {
+    $('runAll').checked = true;
+    document.querySelectorAll('[data-run-case]').forEach(x => {
+      x.checked = false;
+    });
   }
+  runDialog.showModal();
 };
 $('judgeBtn').onclick=()=>{ if(!selected.size)return toast('Select result(s) first'); judgeDialog.showModal(); };
 $('exportBtn').onclick=()=>{
