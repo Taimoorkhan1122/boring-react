@@ -94,29 +94,31 @@ function getGitMeta() {
   }
 }
 
-export function getSystemConcurrencyLimit(requested = 'auto') {
-  const cpus = os.cpus()?.length || 2;
-  const freeMemMb = os.freemem() / (1024 * 1024);
-  // Budget approx 768MB free RAM per worker process
-  const memLimit = Math.max(1, Math.floor(freeMemMb / 768));
-  const cpuLimit = Math.max(1, Math.floor(cpus / 2));
-  const sysAvailable = Math.max(1, Math.min(cpuLimit, memLimit));
+export function getSystemConcurrencyLimit(requested = 'auto', osModule = os) {
+  const cpus = (osModule.cpus && osModule.cpus()?.length) || 2;
+  const totalMemMb = (osModule.totalmem && osModule.totalmem() / (1024 * 1024)) || 8192;
+
+  // On modern operating systems (especially macOS), os.freemem() only accounts for completely unallocated
+  // pages and ignores reclaimable unified cache buffers. We base worker limits on total RAM capacity + CPU cores.
+  const ramWorkerCapacity = totalMemMb >= 16384 ? 8 : totalMemMb >= 8192 ? 6 : totalMemMb >= 4096 ? 4 : 2;
+  const cpuWorkerCapacity = Math.max(1, Math.min(8, cpus));
+  const systemSafeLimit = Math.max(1, Math.min(cpuWorkerCapacity, ramWorkerCapacity));
 
   if (requested === 'auto' || requested === undefined || requested === null || requested === '') {
-    return Math.max(1, Math.min(4, sysAvailable));
+    return Math.max(1, Math.min(4, Math.max(1, Math.min(Math.floor(cpus / 2) || 2, systemSafeLimit))));
   }
   const maxRequested = Number(requested);
   if (!Number.isFinite(maxRequested) || maxRequested < 1) return 1;
-  // User selection is an upper ceiling: min(requested, available capacity), with floor of 1
-  return Math.max(1, Math.min(maxRequested, sysAvailable));
+
+  // Selected limit is an upper ceiling clamped only by hardware capacity
+  return Math.max(1, Math.min(maxRequested, systemSafeLimit));
 }
 
-export async function asyncPool(maxLimit, array, iteratorFn) {
+export async function asyncPool(maxLimit, array, iteratorFn, limitFn = getSystemConcurrencyLimit) {
   const ret = [];
   const executing = new Set();
   for (const item of array) {
-    // Dynamically evaluate available concurrency ceiling before launching next item
-    const currentLimit = getSystemConcurrencyLimit(maxLimit);
+    const currentLimit = limitFn(maxLimit);
     while (executing.size >= currentLimit && executing.size > 0) {
       await Promise.race(executing);
     }
