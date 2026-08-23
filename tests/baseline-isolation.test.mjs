@@ -2,8 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import os from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { buildPrompt, resolveCwd, resolveCommand } from '../evals/runners/run-agent.mjs';
+import { buildPrompt, resolveCwd, resolveCommand, setupBaselineEnvironment } from '../evals/runners/run-agent.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, '..');
@@ -59,10 +60,11 @@ test('baseline isolation: resolveCwd returns isolated empty workspace outside re
 test('baseline isolation: resolveCommand enables safe mode and disables extensions', () => {
   const prompt = 'Test prompt';
 
-  // Claude Code: safe mode disables all global/local CLAUDE.md, MCP, plugins, skills
+  // Claude Code: safe mode disables all global/local CLAUDE.md, MCP, plugins, skills; --tools "" disables tool calling
   const claudeBase = resolveCommand('claude', null, prompt, { baseline: true });
   assert.ok(claudeBase.args.includes('--safe-mode'));
   assert.ok(claudeBase.args.includes('--no-session-persistence'));
+  assert.ok(claudeBase.args.includes('--tools'));
 
   const claudeSkill = resolveCommand('claude', null, prompt, { baseline: false });
   assert.ok(!claudeSkill.args.includes('--safe-mode'));
@@ -80,4 +82,34 @@ test('baseline isolation: resolveCommand enables safe mode and disables extensio
 
   const agySkill = resolveCommand('agy', null, prompt, { baseline: false });
   assert.ok(!agySkill.args.includes('--disable-slash-commands'));
+});
+
+test('baseline isolation: setupBaselineEnvironment creates XDG sandbox and strips host config roots', () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'test-baseline-env-'));
+  const dummyEnv = {
+    CLAUDE_CONFIG_DIR: '/some/claude',
+    CODEX_CONFIG_DIR: '/some/codex',
+    GEMINI_CONFIG_DIR: '/some/gemini',
+    ANTIGRAVITY_CONFIG_DIR: '/some/agy',
+    OPENCODE_CONFIG_DIR: '/some/opencode',
+    USER: 'testuser'
+  };
+
+  const isolated = setupBaselineEnvironment(tmpDir, dummyEnv);
+
+  // Must create and set XDG sandbox directories
+  assert.equal(isolated.XDG_CONFIG_HOME, path.join(tmpDir, '.sandbox', 'config'));
+  assert.equal(isolated.XDG_DATA_HOME, path.join(tmpDir, '.sandbox', 'data'));
+  assert.equal(isolated.XDG_STATE_HOME, path.join(tmpDir, '.sandbox', 'state'));
+  assert.equal(isolated.XDG_CACHE_HOME, path.join(tmpDir, '.sandbox', 'cache'));
+  assert.ok(fs.existsSync(isolated.XDG_CONFIG_HOME));
+  assert.ok(fs.existsSync(isolated.XDG_DATA_HOME));
+
+  // Must strip all host customization roots
+  assert.equal(isolated.CLAUDE_CONFIG_DIR, undefined);
+  assert.equal(isolated.CODEX_CONFIG_DIR, undefined);
+  assert.equal(isolated.GEMINI_CONFIG_DIR, undefined);
+  assert.equal(isolated.ANTIGRAVITY_CONFIG_DIR, undefined);
+  assert.equal(isolated.OPENCODE_CONFIG_DIR, undefined);
+  assert.equal(isolated.CLAUDE_CODE_SAFE_MODE, '1');
 });

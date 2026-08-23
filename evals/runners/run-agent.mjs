@@ -202,6 +202,35 @@ function resolveModel(agent, explicitModel) {
   return model;
 }
 
+export function setupBaselineEnvironment(cwd, baseEnv = process.env) {
+  const env = { ...baseEnv };
+  const sandboxHome = path.join(cwd, '.sandbox');
+  try {
+    fs.mkdirSync(path.join(sandboxHome, 'config'), { recursive: true });
+    fs.mkdirSync(path.join(sandboxHome, 'data'), { recursive: true });
+    fs.mkdirSync(path.join(sandboxHome, 'state'), { recursive: true });
+    fs.mkdirSync(path.join(sandboxHome, 'cache'), { recursive: true });
+  } catch {}
+
+  // XDG Base Directory Isolation: isolates OpenCode, CLI tools, and plugins from host ~/.config and ~/.local
+  env.XDG_CONFIG_HOME = path.join(sandboxHome, 'config');
+  env.XDG_DATA_HOME = path.join(sandboxHome, 'data');
+  env.XDG_STATE_HOME = path.join(sandboxHome, 'state');
+  env.XDG_CACHE_HOME = path.join(sandboxHome, 'cache');
+
+  // Strip host agent customization roots
+  delete env.CLAUDE_CONFIG_DIR;
+  delete env.CODEX_CONFIG_DIR;
+  delete env.GEMINI_CONFIG_DIR;
+  delete env.ANTIGRAVITY_CONFIG_DIR;
+  delete env.OPENCODE_CONFIG_DIR;
+
+  // Safe mode flags for agent engines
+  env.CLAUDE_CODE_SAFE_MODE = '1';
+
+  return env;
+}
+
 export function resolveCommand(agent, override, prompt, options = {}) {
   if (override) {
     return { command: override, args: [], input: prompt };
@@ -214,8 +243,9 @@ export function resolveCommand(agent, override, prompt, options = {}) {
     case 'claude': {
       const args = ['-p', prompt, '--output-format', 'text', '--no-session-persistence'];
       if (isBaseline) {
-        // Safe mode strips CLAUDE.md, MCP servers, hooks, and external plugins
-        args.push('--safe-mode');
+        // Safe mode strips CLAUDE.md, MCP servers, hooks, and external plugins.
+        // --tools "" disables tool calling so the model generates a pure baseline reasoning response.
+        args.push('--safe-mode', '--tools', '');
       }
       if (model) {
         args.push('--model', model);
@@ -399,14 +429,7 @@ async function runCase(testCase, args, gitMeta = getGitMeta()) {
   const startedAt = new Date().toISOString();
   const startedMs = Date.now();
 
-  const env = { ...process.env };
-  if (args.baseline) {
-    delete env.CLAUDE_CONFIG_DIR;
-    delete env.CODEX_CONFIG_DIR;
-    delete env.GEMINI_CONFIG_DIR;
-    delete env.ANTIGRAVITY_CONFIG_DIR;
-    env.CLAUDE_CODE_SAFE_MODE = '1';
-  }
+  const env = args.baseline ? setupBaselineEnvironment(cwd, process.env) : { ...process.env };
 
   const result = await executeProcess(command.command, command.args, {
     cwd,
