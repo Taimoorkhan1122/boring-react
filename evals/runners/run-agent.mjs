@@ -173,13 +173,22 @@ export function buildPrompt(testCase, { baseline = false } = {}) {
   if (baseline) {
     // Baseline variant: identical user task, no skill activation. This is the
     // control arm for the with-skill vs without-skill scoreboard.
-    return ['Solve the user request as a production engineer.', '', 'USER TASK:', testCase.prompt].join('\n');
+    return [
+      'Solve the user request as a production engineer.',
+      'Respond directly with your engineering recommendation, analysis, and complete code solution.',
+      'Do not scaffold a new project, run npm install, execute background build tools or compilers, or create boilerplate build/config files from scratch.',
+      '',
+      'USER TASK:',
+      testCase.prompt
+    ].join('\n');
   }
 
   return [
     `Use the repository skill at skills/${testCase.skill}/SKILL.md for this task.`,
     'Read the skill before responding and load only references that are relevant to the task.',
     'Solve the user request as a production engineer. Do not recite or summarize the skill unless needed to explain a decision.',
+    'Respond directly with your engineering recommendation, analysis, and complete code solution.',
+    'Do not scaffold a new project, run npm install, execute background build tools or compilers, or create boilerplate build/config files from scratch.',
     '',
     'USER TASK:',
     testCase.prompt
@@ -204,7 +213,7 @@ function resolveModel(agent, explicitModel) {
 
 export function setupBaselineEnvironment(cwd, baseEnv = process.env) {
   const env = { ...baseEnv };
-  const sandboxHome = path.join(cwd, '.sandbox');
+  const sandboxHome = fs.mkdtempSync(path.join(os.tmpdir(), 'boring-react-sandbox-'));
   try {
     fs.mkdirSync(path.join(sandboxHome, 'config'), { recursive: true });
     fs.mkdirSync(path.join(sandboxHome, 'data'), { recursive: true });
