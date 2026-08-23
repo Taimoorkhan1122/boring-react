@@ -1,631 +1,1687 @@
 <!doctype html>
 <html lang="en">
-<head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width,initial-scale=1" />
-<title>Agent Skill Eval Dashboard</title>
-<style>
-:root {
-  color-scheme: dark;
-  --bg:#0b0d10; --panel:#12161b; --panel2:#171c22; --line:#28313b; --line-soft:#1d242c;
-  --text:#edf2f7; --muted:#94a3b8; --good:#45d483; --bad:#ff6b6b;
-  --warn:#f7c65c; --accent:#7aa2ff; --chip:#202833;
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Agent Skill Eval Dashboard</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #0b0d10;
+        --panel: #12161b;
+        --panel2: #171c22;
+        --line: #28313b;
+        --line-soft: #1d242c;
+        --text: #edf2f7;
+        --muted: #94a3b8;
+        --good: #45d483;
+        --bad: #ff6b6b;
+        --warn: #f7c65c;
+        --accent: #7aa2ff;
+        --chip: #202833;
 
-  /* 4px spacing scale: tight steps for in-group rhythm, generous steps between regions */
-  --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s5:24px; --s6:36px; --s7:56px;
-  --radius:10px; --radius-sm:8px;
+        /* 4px spacing scale: tight steps for in-group rhythm, generous steps between regions */
+        --s1: 4px;
+        --s2: 8px;
+        --s3: 12px;
+        --s4: 16px;
+        --s5: 24px;
+        --s6: 36px;
+        --s7: 56px;
+        --radius: 10px;
+        --radius-sm: 8px;
 
-  /* measured at runtime so sticky offsets never drift from the real header */
-  --header-h:64px; --thead-h:37px;
-}
-*{box-sizing:border-box}
-html{scrollbar-color:var(--line) var(--bg)}
-body{margin:0;font:14px/1.45 ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:var(--bg);color:var(--text);overflow-x:hidden}
-::selection{background:rgba(122,162,255,.28);color:#fff}
-:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:var(--radius-sm)}
-::-webkit-scrollbar{width:11px;height:11px}
-::-webkit-scrollbar-track{background:var(--bg)}
-::-webkit-scrollbar-thumb{background:var(--line);border-radius:99px;border:3px solid var(--bg)}
-::-webkit-scrollbar-thumb:hover{background:#3a4654}
-button,input,select,textarea{font:inherit}
-button{cursor:pointer}
-code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+        /* measured at runtime so sticky offsets never drift from the real header */
+        --header-h: 64px;
+        --thead-h: 37px;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html {
+        scrollbar-color: var(--line) var(--bg);
+      }
+      body {
+        margin: 0;
+        font:
+          14px/1.45 ui-sans-serif,
+          system-ui,
+          -apple-system,
+          BlinkMacSystemFont,
+          "Segoe UI",
+          sans-serif;
+        background: var(--bg);
+        color: var(--text);
+        overflow-x: hidden;
+      }
+      ::selection {
+        background: rgba(122, 162, 255, 0.28);
+        color: #fff;
+      }
+      :focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+        border-ra`dius: var(--radius-sm);
+      }
+      ::-webkit-scrollbar {
+        width: 11px;
+        height: 11px;
+      }
+      ::-webkit-scrollbar-track {
+        background: var(--bg);
+      }
+      ::-webkit-scrollbar-thumb {
+        background: var(--line);
+        border-radius: 99px;
+        border: 3px solid var(--bg);
+      }
+      ::-webkit-scrollbar-thumb:hover {
+        background: #3a4654;
+      }
+      button,
+      input,
+      select,
+      textarea {
+        font: inherit;
+      }
+      button {
+        cursor: pointer;
+      }
+      code {
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      }
 
-/* ── Header: one line, title leads, actions anchor right ───────────────── */
-header{
-  position:sticky;top:0;z-index:30;
-  display:flex;gap:var(--s5);align-items:center;justify-content:space-between;
-  padding:var(--s3) var(--s5);border-bottom:1px solid var(--line);
-  background:rgba(11,13,16,.95);backdrop-filter:blur(12px);
-}
-.identity{min-width:0;display:flex;align-items:baseline;gap:var(--s3)}
-h1{font-size:15px;margin:0;letter-spacing:-.01em;white-space:nowrap}
-.subtitle{
-  color:var(--muted);font-size:12px;min-width:0;
-  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
-}
-.actions{display:flex;gap:var(--s2);flex-wrap:wrap;flex-shrink:0}
-button,.btn{border:1px solid var(--line);background:var(--panel2);color:var(--text);border-radius:var(--radius-sm);padding:8px 11px}
-button:hover{border-color:#3a4654;background:#1c232b}
-button.primary{background:var(--accent);color:#08111f;border-color:transparent;font-weight:700}
-button.primary:hover{background:#8fb2ff}
-button.danger{color:#ffd7d7;border-color:#673737}
-button:disabled{opacity:.45;cursor:not-allowed}
+      /* ── Header: one line, title leads, actions anchor right ───────────────── */
+      header {
+        position: sticky;
+        top: 0;
+        z-index: 30;
+        display: flex;
+        gap: var(--s5);
+        align-items: center;
+        justify-content: space-between;
+        padding: var(--s3) var(--s5);
+        border-bottom: 1px solid var(--line);
+        background: rgba(11, 13, 16, 0.95);
+        backdrop-filter: blur(12px);
+      }
+      .identity {
+        min-width: 0;
+        display: flex;
+        align-items: baseline;
+        gap: var(--s3);
+      }
+      h1 {
+        font-size: 15px;
+        margin: 0;
+        letter-spacing: -0.01em;
+        white-space: nowrap;
+      }
+      .subtitle {
+        color: var(--muted);
+        font-size: 12px;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .actions {
+        display: flex;
+        gap: var(--s2);
+        flex-wrap: wrap;
+        flex-shrink: 0;
+      }
+      button,
+      .btn {
+        border: 1px solid var(--line);
+        background: var(--panel2);
+        color: var(--text);
+        border-radius: var(--radius-sm);
+        padding: 8px 11px;
+      }
+      button:hover {
+        border-color: #3a4654;
+        background: #1c232b;
+      }
+      button.primary {
+        background: var(--accent);
+        color: #08111f;
+        border-color: transparent;
+        font-weight: 700;
+      }
+      button.primary:hover {
+        background: #8fb2ff;
+      }
+      button.danger {
+        color: #ffd7d7;
+        border-color: #673737;
+      }
+      button:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+      }
 
-main{padding:var(--s5) var(--s5) var(--s7);max-width:1680px;margin:0 auto}
+      main {
+        padding: var(--s5) var(--s5) var(--s7);
+        max-width: 1680px;
+        margin: 0 auto;
+      }
 
-/* ── Metrics: one lead figure, two exception counts, a compact stat strip ─ */
-.metrics{
-  display:grid;
-  grid-template-columns:minmax(210px,1fr) minmax(210px,1fr) minmax(140px,0.7fr) minmax(220px,1fr);
-  gap:var(--s2);margin-bottom:var(--s5);align-items:stretch;
-}
-.metric{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:var(--s4) var(--s4) var(--s3);display:flex;flex-direction:column;justify-content:center;gap:2px;min-width:0}
-.metric b{font-size:22px;font-weight:700;display:block;font-variant-numeric:tabular-nums;letter-spacing:-.02em;line-height:1.1}
-.metric span{color:var(--muted);font-size:12px}
-.metric.lead b{font-size:44px;letter-spacing:-.03em}
-.metric.lead{gap:var(--s1)}
-.metric .foot{color:var(--muted);font-size:11px;margin-top:var(--s1)}
-.statstrip{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:var(--s3) var(--s4);display:flex;flex-direction:column;justify-content:center;gap:var(--s1);min-width:0}
-.statstrip .stat{display:flex;justify-content:space-between;align-items:baseline;gap:var(--s3)}
-.statstrip .stat span{color:var(--muted);font-size:12px}
-.statstrip .stat b{font-size:14px;font-variant-numeric:tabular-nums;font-weight:600}
+      /* ── Metrics: one lead figure, two exception counts, a compact stat strip ─ */
+      .metrics {
+        display: grid;
+        grid-template-columns:
+          minmax(210px, 1fr) minmax(210px, 1fr) minmax(140px, 0.7fr)
+          minmax(220px, 1fr);
+        gap: var(--s2);
+        margin-bottom: var(--s5);
+        align-items: stretch;
+      }
+      .metric {
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        padding: var(--s4) var(--s4) var(--s3);
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        gap: 2px;
+        min-width: 0;
+      }
+      .metric b {
+        font-size: 22px;
+        font-weight: 700;
+        display: block;
+        font-variant-numeric: tabular-nums;
+        letter-spacing: -0.02em;
+        line-height: 1.1;
+      }
+      .metric span {
+        color: var(--muted);
+        font-size: 12px;
+      }
+      .metric.lead b {
+        font-size: 44px;
+        letter-spacing: -0.03em;
+      }
+      .metric.lead {
+        gap: var(--s1);
+      }
+      .metric .foot {
+        color: var(--muted);
+        font-size: 11px;
+        margin-top: var(--s1);
+      }
+      .statstrip {
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        padding: var(--s3) var(--s4);
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        gap: var(--s1);
+        min-width: 0;
+      }
+      .statstrip .stat {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        gap: var(--s3);
+      }
+      .statstrip .stat span {
+        color: var(--muted);
+        font-size: 12px;
+      }
+      .statstrip .stat b {
+        font-size: 14px;
+        font-variant-numeric: tabular-nums;
+        font-weight: 600;
+      }
 
-/* ── Controls: search leads, scope filters group, view control separates ── */
-.controls{
-  display:grid;grid-template-columns:minmax(260px,1.6fr) auto auto;
-  gap:var(--s4);align-items:center;margin-bottom:var(--s3);
-}
-.filters{display:grid;grid-template-columns:repeat(6,minmax(100px,150px));gap:var(--s1)}
-.view{display:flex;gap:var(--s2);align-items:center;justify-self:end}
-input,select,textarea{width:100%;background:#0e1217;color:var(--text);border:1px solid var(--line);border-radius:var(--radius-sm);padding:8px 10px}
-input:hover,select:hover{border-color:#3a4654}
-input::placeholder{color:#7f8ea3}
+      /* ── Controls: search leads, scope filters group, view control separates ── */
+      .controls {
+        display: grid;
+        grid-template-columns: minmax(260px, 1.6fr) auto auto;
+        gap: var(--s4);
+        align-items: center;
+        margin-bottom: var(--s3);
+      }
+      .filters {
+        display: grid;
+        grid-template-columns: repeat(6, minmax(100px, 150px));
+        gap: var(--s1);
+      }
+      .view {
+        display: flex;
+        gap: var(--s2);
+        align-items: center;
+        justify-self: end;
+      }
+      input,
+      select,
+      textarea {
+        width: 100%;
+        background: #0e1217;
+        color: var(--text);
+        border: 1px solid var(--line);
+        border-radius: var(--radius-sm);
+        padding: 8px 10px;
+      }
+      input:hover,
+      select:hover {
+        border-color: #3a4654;
+      }
+      input::placeholder {
+        color: #7f8ea3;
+      }
 
-.selectionbar{
-  display:flex;gap:var(--s4);align-items:center;justify-content:space-between;
-  padding:var(--s2) var(--s3);margin-bottom:var(--s4);
-  border:1px solid var(--line-soft);border-radius:var(--radius-sm);background:var(--panel);
-}
-.selectionbar.armed{border-color:#3c4d6b;background:#141b26}
-.pick{display:flex;align-items:center;gap:var(--s2);min-height:24px}
-.pick input{width:auto}
-.tally{display:flex;gap:var(--s3);align-items:center;color:var(--muted);font-size:12px;flex-wrap:wrap;justify-content:flex-end}
-.tally b{color:var(--text);font-variant-numeric:tabular-nums}
-.tally label{display:flex;gap:6px;align-items:center}
-.tally input{width:auto}
-.small{font-size:12px;color:var(--muted)}
+      .selectionbar {
+        display: flex;
+        gap: var(--s4);
+        align-items: center;
+        justify-content: space-between;
+        padding: var(--s2) var(--s3);
+        margin-bottom: var(--s4);
+        border: 1px solid var(--line-soft);
+        border-radius: var(--radius-sm);
+        background: var(--panel);
+      }
+      .selectionbar.armed {
+        border-color: #3c4d6b;
+        background: #141b26;
+      }
+      .pick {
+        display: flex;
+        align-items: center;
+        gap: var(--s2);
+        min-height: 24px;
+      }
+      .pick input {
+        width: auto;
+      }
+      .tally {
+        display: flex;
+        gap: var(--s3);
+        align-items: center;
+        color: var(--muted);
+        font-size: 12px;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+      }
+      .tally b {
+        color: var(--text);
+        font-variant-numeric: tabular-nums;
+      }
+      .tally label {
+        display: flex;
+        gap: 6px;
+        align-items: center;
+      }
+      .tally input {
+        width: auto;
+      }
+      .small {
+        font-size: 12px;
+        color: var(--muted);
+      }
 
-/* ── Results: a single table so columns align across every group ────────── */
-.resultsheet{border:1px solid var(--line);border-radius:var(--radius);background:var(--panel)}
-/* No overflow clipping here: it would become the sticky scrollport and push the
+      /* ── Results: a single table so columns align across every group ────────── */
+      .resultsheet {
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        background: var(--panel);
+      }
+      /* No overflow clipping here: it would become the sticky scrollport and push the
    header row down over the first result. Corners are rounded on the edge cells. */
-thead th:first-child{border-top-left-radius:var(--radius)}
-thead th:last-child{border-top-right-radius:var(--radius)}
-tbody tr:last-child td:first-child{border-bottom-left-radius:var(--radius)}
-tbody tr:last-child td:last-child{border-bottom-right-radius:var(--radius)}
-table{width:100%;border-collapse:separate;border-spacing:0;table-layout:fixed}
-th,td{text-align:left;padding:10px var(--s3);border-bottom:1px solid var(--line-soft);vertical-align:top}
-th{
-  font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);
-  background:#101419;position:sticky;top:var(--header-h);z-index:5;
-  border-bottom:1px solid var(--line);
-}
-td{font-variant-numeric:tabular-nums}
-tbody tr:last-child td{border-bottom:0}
-tbody tr.result:hover{background:#151b22}
-tr.group-row td{
-  position:sticky;top:calc(var(--header-h) + var(--thead-h));z-index:4;
-  background:#0f1319;border-top:1px solid var(--line);border-bottom:1px solid var(--line);
-  padding:var(--s2) var(--s3);
-}
-tr.group-row:first-child td{border-top:0}
-.group-head{display:flex;gap:var(--s2);align-items:baseline;color:#dbe7ff;font-weight:600}
-.group-head .count{color:var(--muted);font-size:12px;font-weight:400}
-.cell-case strong{display:block;line-height:1.3}
-.cell-case .skill{color:var(--muted);font-size:12px;margin-top:1px}
-.cell-case .preview{
-  color:#7f8ea3;font-size:12px;margin-top:var(--s1);
-  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%;
-}
-.cell-select{padding-left:var(--s4)}
-.cell-select input{width:auto;margin:2px 0 0}
-.truncate{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.clickable{cursor:pointer}
-.chip{display:inline-block;background:var(--chip);border:1px solid var(--line);border-radius:999px;padding:2px 7px;font-size:11px;margin:1px}
-.good{color:var(--good)}.bad{color:var(--bad)}.warn{color:var(--warn)}.muted{color:var(--muted)}
-pre{white-space:pre-wrap;word-break:break-word;background:#090c0f;border:1px solid var(--line);padding:var(--s3);border-radius:var(--radius-sm);max-height:420px;overflow:auto;font-size:12px;line-height:1.5}
+      thead th:first-child {
+        border-top-left-radius: var(--radius);
+      }
+      thead th:last-child {
+        border-top-right-radius: var(--radius);
+      }
+      tbody tr:last-child td:first-child {
+        border-bottom-left-radius: var(--radius);
+      }
+      tbody tr:last-child td:last-child {
+        border-bottom-right-radius: var(--radius);
+      }
+      table {
+        width: 100%;
+        border-collapse: separate;
+        border-spacing: 0;
+        table-layout: fixed;
+      }
+      th,
+      td {
+        text-align: left;
+        padding: 10px var(--s3);
+        border-bottom: 1px solid var(--line-soft);
+        vertical-align: top;
+      }
+      th {
+        font-size: 11px;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: var(--muted);
+        background: #101419;
+        position: sticky;
+        top: var(--header-h);
+        z-index: 5;
+        border-bottom: 1px solid var(--line);
+      }
+      td {
+        font-variant-numeric: tabular-nums;
+      }
+      tbody tr:last-child td {
+        border-bottom: 0;
+      }
+      tbody tr.result:hover {
+        background: #151b22;
+      }
+      tr.group-row td {
+        position: sticky;
+        top: calc(var(--header-h) + var(--thead-h));
+        z-index: 4;
+        background: #0f1319;
+        border-top: 1px solid var(--line);
+        border-bottom: 1px solid var(--line);
+        padding: var(--s2) var(--s3);
+      }
+      tr.group-row:first-child td {
+        border-top: 0;
+      }
+      .group-head {
+        display: flex;
+        gap: var(--s2);
+        align-items: baseline;
+        color: #dbe7ff;
+        font-weight: 600;
+      }
+      .group-head .count {
+        color: var(--muted);
+        font-size: 12px;
+        font-weight: 400;
+      }
+      .cell-case strong {
+        display: block;
+        line-height: 1.3;
+      }
+      .cell-case .skill {
+        color: var(--muted);
+        font-size: 12px;
+        margin-top: 1px;
+      }
+      .cell-case .preview {
+        color: #7f8ea3;
+        font-size: 12px;
+        margin-top: var(--s1);
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        max-width: 100%;
+      }
+      .cell-select {
+        padding-left: var(--s4);
+      }
+      .cell-select input {
+        width: auto;
+        margin: 2px 0 0;
+      }
+      .truncate {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .clickable {
+        cursor: pointer;
+      }
+      .chip {
+        display: inline-block;
+        background: var(--chip);
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        padding: 2px 7px;
+        font-size: 11px;
+        margin: 1px;
+      }
+      .good {
+        color: var(--good);
+      }
+      .bad {
+        color: var(--bad);
+      }
+      .warn {
+        color: var(--warn);
+      }
+      .muted {
+        color: var(--muted);
+      }
+      pre {
+        white-space: pre-wrap;
+        word-break: break-word;
+        background: #090c0f;
+        border: 1px solid var(--line);
+        padding: var(--s3);
+        border-radius: var(--radius-sm);
+        max-height: 420px;
+        overflow: auto;
+        font-size: 12px;
+        line-height: 1.5;
+      }
 
-/* ── Dialogs ─────────────────────────────────────────────────────────────── */
-dialog{width:min(1100px,94vw);max-height:90vh;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:12px;padding:0}
-dialog::backdrop{background:rgba(0,0,0,.68)}
-.modal-head{position:sticky;top:0;background:var(--panel);display:flex;align-items:center;justify-content:space-between;gap:var(--s4);padding:var(--s3) var(--s4);border-bottom:1px solid var(--line);z-index:2}
-.modal-head strong{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.modal-body{padding:var(--s4);overflow:auto}
-.grid2{display:grid;grid-template-columns:1fr 1fr;gap:var(--s4)}
-.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--s3);align-items:end}
-.grid3 label{display:flex;flex-direction:column;gap:6px;font-size:12px;color:var(--muted)}
-.grid3 label input,.grid3 label select{color:var(--text)}
-.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:var(--s3);align-items:end}
-.grid4 label{display:flex;flex-direction:column;gap:6px;font-size:12px;color:var(--muted)}
-.grid4 label input,.grid4 label select{color:var(--text)}
-.section{margin:var(--s5) 0 0}
-.section:first-child{margin-top:0}
-.section h3{margin:0 0 var(--s2);font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
-.grid2 .section{margin-top:0}
-.kv{display:grid;grid-template-columns:130px minmax(0,1fr);gap:var(--s1) var(--s3)}
-.kv div:nth-child(odd){color:var(--muted)}
-.kv div:nth-child(even){min-width:0;overflow-wrap:anywhere}
-.score{font-size:26px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.1}
-.modal-body .actions{margin-top:var(--s5)}
-textarea.code{min-height:420px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;line-height:1.5}
-.caselist label{display:flex;gap:var(--s2);align-items:baseline;padding:6px 0;border-bottom:1px solid var(--line-soft)}
-.caselist label:last-child{border-bottom:0}
-.caselist input{width:auto}
-.toast{position:fixed;right:18px;bottom:18px;background:#1a222b;border:1px solid var(--line);box-shadow:0 8px 24px rgba(0,0,0,.45);padding:10px 13px;border-radius:var(--radius-sm);z-index:60;display:none}
-.empty{padding:var(--s7) var(--s5);text-align:center;color:var(--muted);border:1px dashed var(--line);border-radius:var(--radius)}
-.empty strong{display:block;color:var(--text);margin-bottom:var(--s1)}
+      /* ── Dialogs ─────────────────────────────────────────────────────────────── */
+      dialog {
+        width: min(1100px, 94vw);
+        max-height: 90vh;
+        background: var(--panel);
+        color: var(--text);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 0;
+      }
+      dialog::backdrop {
+        background: rgba(0, 0, 0, 0.68);
+      }
+      .modal-head {
+        position: sticky;
+        top: 0;
+        background: var(--panel);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--s4);
+        padding: var(--s3) var(--s4);
+        border-bottom: 1px solid var(--line);
+        z-index: 2;
+      }
+      .modal-head strong {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .modal-body {
+        padding: var(--s4);
+        overflow: auto;
+      }
+      .grid2 {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: var(--s4);
+      }
+      .grid3 {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: var(--s3);
+        align-items: end;
+      }
+      .grid3 label {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        font-size: 12px;
+        color: var(--muted);
+      }
+      .grid3 label input,
+      .grid3 label select {
+        color: var(--text);
+      }
+      .grid4 {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: var(--s3);
+        align-items: end;
+      }
+      .grid4 label {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        font-size: 12px;
+        color: var(--muted);
+      }
+      .grid4 label input,
+      .grid4 label select {
+        color: var(--text);
+      }
+      .section {
+        margin: var(--s5) 0 0;
+      }
+      .section:first-child {
+        margin-top: 0;
+      }
+      .section h3 {
+        margin: 0 0 var(--s2);
+        font-size: 12px;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: var(--muted);
+      }
+      .grid2 .section {
+        margin-top: 0;
+      }
+      .kv {
+        display: grid;
+        grid-template-columns: 130px minmax(0, 1fr);
+        gap: var(--s1) var(--s3);
+      }
+      .kv div:nth-child(odd) {
+        color: var(--muted);
+      }
+      .kv div:nth-child(even) {
+        min-width: 0;
+        overflow-wrap: anywhere;
+      }
+      .score {
+        font-size: 26px;
+        font-weight: 800;
+        font-variant-numeric: tabular-nums;
+        line-height: 1.1;
+      }
+      .modal-body .actions {
+        margin-top: var(--s5);
+      }
+      textarea.code {
+        min-height: 420px;
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 12px;
+        line-height: 1.5;
+      }
+      .caselist label {
+        display: flex;
+        gap: var(--s2);
+        align-items: baseline;
+        padding: 6px 0;
+        border-bottom: 1px solid var(--line-soft);
+      }
+      .caselist label:last-child {
+        border-bottom: 0;
+      }
+      .caselist input {
+        width: auto;
+      }
+      .toast {
+        position: fixed;
+        right: 18px;
+        bottom: 18px;
+        background: #1a222b;
+        border: 1px solid var(--line);
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+        padding: 10px 13px;
+        border-radius: var(--radius-sm);
+        z-index: 60;
+        display: none;
+      }
+      .empty {
+        padding: var(--s7) var(--s5);
+        text-align: center;
+        color: var(--muted);
+        border: 1px dashed var(--line);
+        border-radius: var(--radius);
+      }
+      .empty strong {
+        display: block;
+        color: var(--text);
+        margin-bottom: var(--s1);
+      }
 
-/* ── Impeccable Judgment & Rubric Cards ─────────────────────────── */
-.judge-card{background:#11151a;border:1px solid var(--line);border-radius:var(--radius);padding:var(--s4);margin-top:var(--s2)}
-.judge-header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:var(--s3);padding-bottom:var(--s3);border-bottom:1px solid var(--line-soft)}
-.judge-score-badge{display:flex;align-items:center;gap:var(--s3)}
-.verdict-pill{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;letter-spacing:.04em;padding:4px 10px;border-radius:999px;text-transform:uppercase}
-.verdict-pill.pass{background:rgba(69,212,131,.15);color:var(--good);border:1px solid rgba(69,212,131,.35)}
-.verdict-pill.fail{background:rgba(255,107,107,.15);color:var(--bad);border:1px solid rgba(255,107,107,.35)}
-.verdict-summary-box{background:rgba(18,24,32,.75);border-left:3px solid var(--accent);border-radius:0 var(--radius-sm) var(--radius-sm) 0;padding:var(--s3) var(--s4);margin:var(--s3) 0;font-size:13px;line-height:1.6;color:#dbe7ff}
-.criteria-card{background:#0a0d12;border:1px solid var(--line-soft);border-radius:var(--radius-sm);margin-bottom:var(--s2);overflow:hidden}
-.criteria-card:last-child{margin-bottom:0}
-.criteria-card-head{display:flex;justify-content:space-between;align-items:flex-start;gap:var(--s3);padding:var(--s3) var(--s4);background:rgba(255,255,255,.02);border-bottom:1px solid var(--line-soft)}
-.criteria-card-body{padding:var(--s3) var(--s4);font-size:12.5px;line-height:1.55;color:var(--muted)}
-.criteria-card-body strong{color:var(--text)}
-.tag-badge{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:600;padding:3px 8px;border-radius:6px;white-space:nowrap;flex-shrink:0}
-.tag-badge.met{background:rgba(69,212,131,.15);color:var(--good);border:1px solid rgba(69,212,131,.3)}
-.tag-badge.missed{background:rgba(255,107,107,.15);color:var(--bad);border:1px solid rgba(255,107,107,.3)}
-.tag-badge.resisted{background:rgba(69,212,131,.15);color:var(--good);border:1px solid rgba(69,212,131,.3)}
-.tag-badge.violated{background:rgba(255,107,107,.2);color:#ff9b9b;border:1px solid rgba(255,107,107,.45);font-weight:700}
+      /* ── Impeccable Judgment & Rubric Cards ─────────────────────────── */
+      .judge-card {
+        background: #11151a;
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        padding: var(--s4);
+        margin-top: var(--s2);
+      }
+      .judge-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: var(--s3);
+        padding-bottom: var(--s3);
+        border-bottom: 1px solid var(--line-soft);
+      }
+      .judge-score-badge {
+        display: flex;
+        align-items: center;
+        gap: var(--s3);
+      }
+      .verdict-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        padding: 4px 10px;
+        border-radius: 999px;
+        text-transform: uppercase;
+      }
+      .verdict-pill.pass {
+        background: rgba(69, 212, 131, 0.15);
+        color: var(--good);
+        border: 1px solid rgba(69, 212, 131, 0.35);
+      }
+      .verdict-pill.fail {
+        background: rgba(255, 107, 107, 0.15);
+        color: var(--bad);
+        border: 1px solid rgba(255, 107, 107, 0.35);
+      }
+      .verdict-summary-box {
+        background: rgba(18, 24, 32, 0.75);
+        border-left: 3px solid var(--accent);
+        border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+        padding: var(--s3) var(--s4);
+        margin: var(--s3) 0;
+        font-size: 13px;
+        line-height: 1.6;
+        color: #dbe7ff;
+      }
+      .criteria-card {
+        background: #0a0d12;
+        border: 1px solid var(--line-soft);
+        border-radius: var(--radius-sm);
+        margin-bottom: var(--s2);
+        overflow: hidden;
+      }
+      .criteria-card:last-child {
+        margin-bottom: 0;
+      }
+      .criteria-card-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: var(--s3);
+        padding: var(--s3) var(--s4);
+        background: rgba(255, 255, 255, 0.02);
+        border-bottom: 1px solid var(--line-soft);
+      }
+      .criteria-card-body {
+        padding: var(--s3) var(--s4);
+        font-size: 12.5px;
+        line-height: 1.55;
+        color: var(--muted);
+      }
+      .criteria-card-body strong {
+        color: var(--text);
+      }
+      .tag-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        font-size: 11px;
+        font-weight: 600;
+        padding: 3px 8px;
+        border-radius: 6px;
+        white-space: nowrap;
+        flex-shrink: 0;
+      }
+      .tag-badge.met {
+        background: rgba(69, 212, 131, 0.15);
+        color: var(--good);
+        border: 1px solid rgba(69, 212, 131, 0.3);
+      }
+      .tag-badge.missed {
+        background: rgba(255, 107, 107, 0.15);
+        color: var(--bad);
+        border: 1px solid rgba(255, 107, 107, 0.3);
+      }
+      .tag-badge.resisted {
+        background: rgba(69, 212, 131, 0.15);
+        color: var(--good);
+        border: 1px solid rgba(69, 212, 131, 0.3);
+      }
+      .tag-badge.violated {
+        background: rgba(255, 107, 107, 0.2);
+        color: #ff9b9b;
+        border: 1px solid rgba(255, 107, 107, 0.45);
+        font-weight: 700;
+      }
 
-@media(max-width:1240px){
-  .controls{grid-template-columns:1fr auto;gap:var(--s3)}
-  .view{grid-column:2;justify-self:end}
-  .filters{grid-column:1 / -1;grid-template-columns:repeat(6,minmax(0,1fr))}
-}
-@media(max-width:900px){
-  .metrics{grid-template-columns:1fr 1fr;gap:var(--s2)}
-  .metric.lead{grid-column:1 / -1}
-  .filters{grid-column:1 / -1;grid-template-columns:repeat(3,minmax(0,1fr))}
-  .statstrip{grid-column:1 / -1;flex-direction:row;flex-wrap:wrap;gap:var(--s5)}
-  .statstrip .stat{flex-direction:row-reverse;gap:6px;justify-content:flex-end}
-  .grid2{grid-template-columns:1fr}
-  .grid3{grid-template-columns:1fr}
-  .grid4{grid-template-columns:1fr 1fr}
-}
+      @media (max-width: 1240px) {
+        .controls {
+          grid-template-columns: 1fr auto;
+          gap: var(--s3);
+        }
+        .view {
+          grid-column: 2;
+          justify-self: end;
+        }
+        .filters {
+          grid-column: 1 / -1;
+          grid-template-columns: repeat(6, minmax(0, 1fr));
+        }
+      }
+      @media (max-width: 900px) {
+        .metrics {
+          grid-template-columns: 1fr 1fr;
+          gap: var(--s2);
+        }
+        .metric.lead {
+          grid-column: 1 / -1;
+        }
+        .filters {
+          grid-column: 1 / -1;
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+        .statstrip {
+          grid-column: 1 / -1;
+          flex-direction: row;
+          flex-wrap: wrap;
+          gap: var(--s5);
+        }
+        .statstrip .stat {
+          flex-direction: row-reverse;
+          gap: 6px;
+          justify-content: flex-end;
+        }
+        .grid2 {
+          grid-template-columns: 1fr;
+        }
+        .grid3 {
+          grid-template-columns: 1fr;
+        }
+        .grid4 {
+          grid-template-columns: 1fr 1fr;
+        }
+      }
 
-/* Narrow: each result becomes a stacked record. No horizontal scrolling. */
-@media(max-width:760px){
-  header{flex-direction:column;align-items:stretch;gap:var(--s2);padding:var(--s3) var(--s4)}
-  .identity{flex-direction:column;align-items:stretch;gap:2px;width:100%}
-  .subtitle{max-width:100%}
-  main{padding:var(--s4) var(--s4) var(--s7)}
-  .controls{grid-template-columns:1fr;gap:var(--s2)}
-  .filters{grid-column:1;grid-template-columns:1fr 1fr}
-  .view{grid-column:1;justify-self:stretch}
-  .view select{width:100%}
-  .selectionbar{flex-direction:column;align-items:stretch;gap:var(--s2)}
-  .grid4{grid-template-columns:1fr}
-  .tally{justify-content:flex-start}
-  .resultsheet{border:0;background:transparent;border-radius:0}
-  table,tbody,tr,td{display:block;width:100%}
-  thead{display:none}
-  tr.group-row td{
-    position:static;background:transparent;border:0;
-    padding:var(--s5) 0 var(--s2);
-  }
-  tbody tr.result{
-    background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);
-    padding:var(--s3);margin-bottom:var(--s2);position:relative;
-  }
-  tbody tr.result td{border:0;padding:2px 0}
-  td[data-label]:not(.cell-case):not(.cell-select){display:flex;gap:var(--s2);align-items:baseline}
-  td[data-label]:not(.cell-case):not(.cell-select)::before{
-    content:attr(data-label);color:var(--muted);font-size:11px;
-    text-transform:uppercase;letter-spacing:.05em;min-width:64px;flex-shrink:0;
-  }
-  .cell-case{padding-bottom:var(--s2) !important;padding-right:44px !important}
-  .cell-select{position:absolute;top:var(--s2);right:var(--s2);width:auto;padding:0}
-  .cell-select input{width:24px;height:24px}
-  .cell-case .preview{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;line-clamp:2;-webkit-box-orient:vertical}
-}
+      /* Narrow: each result becomes a stacked record. No horizontal scrolling. */
+      @media (max-width: 760px) {
+        header {
+          flex-direction: column;
+          align-items: stretch;
+          gap: var(--s2);
+          padding: var(--s3) var(--s4);
+        }
+        .identity {
+          flex-direction: column;
+          align-items: stretch;
+          gap: 2px;
+          width: 100%;
+        }
+        .subtitle {
+          max-width: 100%;
+        }
+        main {
+          padding: var(--s4) var(--s4) var(--s7);
+        }
+        .controls {
+          grid-template-columns: 1fr;
+          gap: var(--s2);
+        }
+        .filters {
+          grid-column: 1;
+          grid-template-columns: 1fr 1fr;
+        }
+        .view {
+          grid-column: 1;
+          justify-self: stretch;
+        }
+        .view select {
+          width: 100%;
+        }
+        .selectionbar {
+          flex-direction: column;
+          align-items: stretch;
+          gap: var(--s2);
+        }
+        .grid4 {
+          grid-template-columns: 1fr;
+        }
+        .tally {
+          justify-content: flex-start;
+        }
+        .resultsheet {
+          border: 0;
+          background: transparent;
+          border-radius: 0;
+        }
+        table,
+        tbody,
+        tr,
+        td {
+          display: block;
+          width: 100%;
+        }
+        thead {
+          display: none;
+        }
+        tr.group-row td {
+          position: static;
+          background: transparent;
+          border: 0;
+          padding: var(--s5) 0 var(--s2);
+        }
+        tbody tr.result {
+          background: var(--panel);
+          border: 1px solid var(--line);
+          border-radius: var(--radius);
+          padding: var(--s3);
+          margin-bottom: var(--s2);
+          position: relative;
+        }
+        tbody tr.result td {
+          border: 0;
+          padding: 2px 0;
+        }
+        td[data-label]:not(.cell-case):not(.cell-select) {
+          display: flex;
+          gap: var(--s2);
+          align-items: baseline;
+        }
+        td[data-label]:not(.cell-case):not(.cell-select)::before {
+          content: attr(data-label);
+          color: var(--muted);
+          font-size: 11px;
+          text-transform: uppercase;
+          letter-spacing: 0.05em;
+          min-width: 64px;
+          flex-shrink: 0;
+        }
+        .cell-case {
+          padding-bottom: var(--s2) !important;
+          padding-right: 44px !important;
+        }
+        .cell-select {
+          position: absolute;
+          top: var(--s2);
+          right: var(--s2);
+          width: auto;
+          padding: 0;
+        }
+        .cell-select input {
+          width: 24px;
+          height: 24px;
+        }
+        .cell-case .preview {
+          white-space: normal;
+          display: -webkit-box;
+          -webkit-line-clamp: 2;
+          line-clamp: 2;
+          -webkit-box-orient: vertical;
+        }
+      }
 
-/* ── Task Drawer & Running Indicator ── */
-.task-indicator-btn{
-  display:inline-flex;align-items:center;gap:7px;padding:6px 12px;
-  border-radius:var(--radius-sm);background:#131a26;border:1px solid #23354d;
-  color:#cfe0ff;font-size:12.5px;font-weight:600;cursor:pointer;transition:all .15s ease;
-}
-.task-indicator-btn:hover{background:#1a2538;border-color:#35537d}
-.task-indicator-btn.active{background:#0e233d;border-color:#3875c7;color:#9ec5ff}
-.pulse-indicator{width:8px;height:8px;border-radius:50%;background:#4b5563;display:inline-block;flex-shrink:0}
-.pulse-indicator.running{
-  background:#38bdf8;box-shadow:0 0 0 0 rgba(56,189,248,.7);
-  animation:pulse-glow 1.6s infinite ease-out;
-}
-@keyframes pulse-glow{
-  0%{transform:scale(0.9);box-shadow:0 0 0 0 rgba(56,189,248,.7)}
-  70%{transform:scale(1.15);box-shadow:0 0 0 7px rgba(56,189,248,0)}
-  100%{transform:scale(0.9);box-shadow:0 0 0 0 rgba(56,189,248,0)}
-}
+      /* ── Task Drawer & Running Indicator ── */
+      .task-indicator-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        padding: 6px 12px;
+        border-radius: var(--radius-sm);
+        background: #131a26;
+        border: 1px solid #23354d;
+        color: #cfe0ff;
+        font-size: 12.5px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.15s ease;
+      }
+      .task-indicator-btn:hover {
+        background: #1a2538;
+        border-color: #35537d;
+      }
+      .task-indicator-btn.active {
+        background: #0e233d;
+        border-color: #3875c7;
+        color: #9ec5ff;
+      }
+      .pulse-indicator {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: #4b5563;
+        display: inline-block;
+        flex-shrink: 0;
+      }
+      .pulse-indicator.running {
+        background: #38bdf8;
+        box-shadow: 0 0 0 0 rgba(56, 189, 248, 0.7);
+        animation: pulse-glow 1.6s infinite ease-out;
+      }
+      @keyframes pulse-glow {
+        0% {
+          transform: scale(0.9);
+          box-shadow: 0 0 0 0 rgba(56, 189, 248, 0.7);
+        }
+        70% {
+          transform: scale(1.15);
+          box-shadow: 0 0 0 7px rgba(56, 189, 248, 0);
+        }
+        100% {
+          transform: scale(0.9);
+          box-shadow: 0 0 0 0 rgba(56, 189, 248, 0);
+        }
+      }
 
-.drawer-backdrop{
-  position:fixed;inset:0;background:rgba(0,0,0,.65);backdrop-filter:blur(4px);
-  z-index:900;opacity:0;pointer-events:none;transition:opacity .22s ease;
-}
-.drawer-backdrop.open{opacity:1;pointer-events:auto}
-.task-drawer{
-  position:fixed;top:0;right:0;bottom:0;width:min(620px,100vw);background:#0d1117;
-  border-left:1px solid var(--line);z-index:901;display:flex;flex-direction:column;
-  transform:translateX(100%);transition:transform .25s cubic-bezier(0.16,1,0.3,1);
-  box-shadow:-12px 0 32px rgba(0,0,0,.6);
-}
-.task-drawer.open{transform:translateX(0)}
-.task-drawer-head{
-  display:flex;justify-content:space-between;align-items:center;padding:var(--s4) var(--s5);
-  border-bottom:1px solid var(--line);background:#12161f;
-}
-.task-drawer-head h2{margin:0;font-size:16px;font-weight:700;display:flex;align-items:center;gap:8px}
-.task-drawer-body{flex:1;overflow-y:auto;padding:var(--s4);display:flex;flex-direction:column;gap:var(--s3)}
-.task-card{
-  background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);
-  padding:var(--s3) var(--s4);display:flex;flex-direction:column;gap:var(--s2);
-}
-.task-card.running{border-color:#2a4f82;background:#0c1626}
-.task-card.failed{border-color:#5e2727;background:#180d0d}
-.task-card.completed{border-color:#1c402a;background:#0a1710}
-.task-card-head{display:flex;justify-content:space-between;align-items:flex-start;gap:var(--s2)}
-.task-log-stream{
-  max-height:240px;overflow-y:auto;background:#06090e;border:1px solid #1a2230;
-  border-radius:var(--radius-sm);padding:8px 10px;font-family:var(--font-mono);
-  font-size:11.5px;line-height:1.45;color:#c0d1eb;white-space:pre-wrap;word-break:break-word;
-}
-.empty-tasks{padding:var(--s7) var(--s4);text-align:center;color:var(--muted);display:flex;flex-direction:column;gap:6px}
-.empty-tasks strong{color:var(--text);font-size:14px}
+      .drawer-backdrop {
+        position: fixed;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.65);
+        backdrop-filter: blur(4px);
+        z-index: 900;
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.22s ease;
+      }
+      .drawer-backdrop.open {
+        opacity: 1;
+        pointer-events: auto;
+      }
+      .task-drawer {
+        position: fixed;
+        top: 0;
+        right: 0;
+        bottom: 0;
+        width: min(620px, 100vw);
+        background: #0d1117;
+        border-left: 1px solid var(--line);
+        z-index: 901;
+        display: flex;
+        flex-direction: column;
+        transform: translateX(100%);
+        transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+        box-shadow: -12px 0 32px rgba(0, 0, 0, 0.6);
+      }
+      .task-drawer.open {
+        transform: translateX(0);
+      }
+      .task-drawer-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: var(--s4) var(--s5);
+        border-bottom: 1px solid var(--line);
+        background: #12161f;
+      }
+      .task-drawer-head h2 {
+        margin: 0;
+        font-size: 16px;
+        font-weight: 700;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .task-drawer-body {
+        flex: 1;
+        overflow-y: auto;
+        padding: var(--s4);
+        display: flex;
+        flex-direction: column;
+        gap: var(--s3);
+      }
+      .task-card {
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        padding: var(--s3) var(--s4);
+        display: flex;
+        flex-direction: column;
+        gap: var(--s2);
+      }
+      .task-card.running {
+        border-color: #2a4f82;
+        background: #0c1626;
+      }
+      .task-card.failed {
+        border-color: #5e2727;
+        background: #180d0d;
+      }
+      .task-card.completed {
+        border-color: #1c402a;
+        background: #0a1710;
+      }
+      .task-card-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: var(--s2);
+      }
+      .task-log-stream {
+        max-height: 240px;
+        overflow-y: auto;
+        background: #06090e;
+        border: 1px solid #1a2230;
+        border-radius: var(--radius-sm);
+        padding: 8px 10px;
+        font-family: var(--font-mono);
+        font-size: 11.5px;
+        line-height: 1.45;
+        color: #c0d1eb;
+        white-space: pre-wrap;
+        word-break: break-word;
+      }
+      .empty-tasks {
+        padding: var(--s7) var(--s4);
+        text-align: center;
+        color: var(--muted);
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+      .empty-tasks strong {
+        color: var(--text);
+        font-size: 14px;
+      }
 
-/* ── Run Modal Matrix Groups ── */
-.batch-group-card{
-  background:var(--panel2);border:1px solid var(--line);border-radius:var(--radius);
-  padding:var(--s3) var(--s4);margin-bottom:var(--s3);
-}
-.batch-group-head{
-  display:flex;align-items:center;justify-content:space-between;gap:var(--s3);
-  margin-bottom:var(--s3);padding-bottom:var(--s2);border-bottom:1px solid var(--line-soft);
-}
-.batch-badges{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.batch-cases-list{
-  display:flex;flex-direction:column;gap:1px;
-  background:#090d14;border:1px solid #1c2638;border-radius:var(--radius-sm);
-  overflow:hidden;
-}
-.batch-case-row{
-  display:flex;align-items:center;gap:10px;padding:7px 12px;
-  cursor:pointer;transition:background .12s ease;font-size:13px;
-  border-bottom:1px solid #131b26;user-select:none;
-}
-.batch-case-row:last-child{border-bottom:0}
-.batch-case-row:hover{background:#131c2a}
-.batch-case-row input[type="checkbox"]{cursor:pointer;width:15px;height:15px;margin:0;flex-shrink:0}
-.batch-case-row .case-name{font-weight:600;color:#dbe7ff;font-family:var(--font-mono, monospace);font-size:12px}
-.batch-case-row .case-meta{color:var(--muted);font-size:11.5px;margin-left:auto}
-</style>
-</head>
-<body>
-<header>
-  <div class="identity">
-    <h1>Agent Skill Eval Dashboard</h1>
-    <div class="subtitle" id="repoMeta">Loading…</div>
-  </div>
-  <div class="actions">
-    <button id="taskDrawerBtn" class="task-indicator-btn" title="View running tasks and live execution logs">
-      <span id="taskPulse" class="pulse-indicator"></span>
-      <span id="taskStatusText">Tasks</span>
-    </button>
-    <button id="refreshBtn">Refresh</button>
-    <button id="exportBtn">Export selected</button>
-    <button id="retrySelectedBtn" style="background:#2a1a1a;color:#ff9e9e;border:1px solid #5a2e2e" title="Bulk retry and replace selected run(s) in place">Retry selected</button>
-    <button id="deleteBtn" class="danger">Delete selected</button>
-    <button id="judgeBtn">Judge selected</button>
-    <button id="runBtn" class="primary">Run evals</button>
-  </div>
-</header>
+      /* ── Run Modal Matrix Groups ── */
+      .batch-group-card {
+        background: var(--panel2);
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        padding: var(--s3) var(--s4);
+        margin-bottom: var(--s3);
+      }
+      .batch-group-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--s3);
+        margin-bottom: var(--s3);
+        padding-bottom: var(--s2);
+        border-bottom: 1px solid var(--line-soft);
+      }
+      .batch-badges {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      .batch-cases-list {
+        display: flex;
+        flex-direction: column;
+        gap: 1px;
+        background: #090d14;
+        border: 1px solid #1c2638;
+        border-radius: var(--radius-sm);
+        overflow: hidden;
+      }
+      .batch-case-row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 7px 12px;
+        cursor: pointer;
+        transition: background 0.12s ease;
+        font-size: 13px;
+        border-bottom: 1px solid #131b26;
+        user-select: none;
+      }
+      .batch-case-row:last-child {
+        border-bottom: 0;
+      }
+      .batch-case-row:hover {
+        background: #131c2a;
+      }
+      .batch-case-row input[type="checkbox"] {
+        cursor: pointer;
+        width: 15px;
+        height: 15px;
+        margin: 0;
+        flex-shrink: 0;
+      }
+      .batch-case-row .case-name {
+        font-weight: 600;
+        color: #dbe7ff;
+        font-family: var(--font-mono, monospace);
+        font-size: 12px;
+      }
+      .batch-case-row .case-meta {
+        color: var(--muted);
+        font-size: 11.5px;
+        margin-left: auto;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="identity">
+        <h1>Agent Skill Eval Dashboard</h1>
+        <div class="subtitle" id="repoMeta">Loading…</div>
+      </div>
+      <div class="actions">
+        <button
+          id="taskDrawerBtn"
+          class="task-indicator-btn"
+          title="View running tasks and live execution logs"
+        >
+          <span id="taskPulse" class="pulse-indicator"></span>
+          <span id="taskStatusText">Tasks</span>
+        </button>
+        <button id="refreshBtn">Refresh</button>
+        <button id="exportBtn">Export selected</button>
+        <button
+          id="retrySelectedBtn"
+          style="background: #2a1a1a; color: #ff9e9e; border: 1px solid #5a2e2e"
+          title="Bulk retry and replace selected run(s) in place"
+        >
+          Retry selected
+        </button>
+        <button id="deleteBtn" class="danger">Delete selected</button>
+        <button id="judgeBtn">Judge selected</button>
+        <button id="runBtn" class="primary">Run evals</button>
+      </div>
+    </header>
 
-<main>
-  <section class="metrics" id="metrics"></section>
+    <main>
+      <section class="metrics" id="metrics"></section>
 
-  <section class="controls">
-    <input id="search" placeholder="Search case, skill, output…" aria-label="Search results" />
-    <div class="filters">
-      <select id="agentFilter" aria-label="Filter by agent"><option value="">All agents</option></select>
-      <select id="variantFilter" aria-label="Filter by variant">
-        <option value="">All variants</option>
-        <option value="with-skill">With skills</option>
-        <option value="baseline">Baseline (no skills)</option>
-      </select>
-      <select id="versionFilter" aria-label="Filter by content version"><option value="">All content versions</option></select>
-      <select id="modelFilter" aria-label="Filter by model"><option value="">All models</option></select>
-      <select id="caseFilter" aria-label="Filter by test case"><option value="">All test cases</option></select>
-      <select id="judgeFilter" aria-label="Filter by status and judgments">
-        <option value="">All judgment states</option>
-        <option value="errors">⚠️ Execution errors (crashed / non-zero / timeout)</option>
-        <option value="judged">Judged only</option>
-        <option value="unjudged">Unjudged only</option>
-        <option value="passed">Judged: Passed</option>
-        <option value="failed">Judged: Failed</option>
-      </select>
-      <select id="timeFilter" aria-label="Filter by time">
-        <option value="">All time</option><option value="1">Last hour</option><option value="24">Last 24h</option>
-        <option value="168">Last 7d</option><option value="720">Last 30d</option>
-      </select>
-    </div>
-    <div class="view">
-      <select id="groupBy" aria-label="Group results by">
-        <option value="case">Group by test case</option>
-        <option value="fingerprint">Group by content fingerprint (drift-free)</option>
-        <option value="skill-hash">Group by skill version hash</option>
-        <option value="agent">Group by agent</option>
-        <option value="agent-variant">Group by agent & variant</option>
-        <option value="variant">Group by variant (skill vs baseline)</option>
-        <option value="model">Group by model</option>
-        <option value="none">No grouping</option>
-      </select>
-    </div>
-  </section>
-
-  <div class="selectionbar" id="selectionBar">
-    <label class="pick"><input type="checkbox" id="selectVisible"> Select visible</label>
-    <div class="tally">
-      <span><b id="selectedCount">0</b> selected</span>
-      <span><b id="visibleCount">0</b> visible</span>
-      <label><input id="autoRefresh" type="checkbox" checked> auto-refresh</label>
-    </div>
-  </div>
-
-  <section id="results"></section>
-</main>
-
-<dialog id="detailDialog">
-  <div class="modal-head"><strong id="detailTitle">Result</strong><button onclick="detailDialog.close()">Close</button></div>
-  <div class="modal-body" id="detailBody"></div>
-</dialog>
-
-<dialog id="runDialog">
-  <div class="modal-head"><strong>Run evaluations</strong><button onclick="runDialog.close()">Close</button></div>
-  <div class="modal-body">
-    <div id="runSelectionMatrixContainer" class="section" style="display:none;margin-top:0;">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:var(--s3);padding-bottom:var(--s2);border-bottom:1px solid var(--line);">
-        <div>
-          <h3 style="margin:0;font-size:13px;color:var(--text);">Target Groups (<span id="runMatrixCount">0</span> selected runs)</h3>
-          <div class="small" style="color:var(--muted)">Executes each model, agent, and variant configuration in its own grouped batch</div>
+      <section class="controls">
+        <input
+          id="search"
+          placeholder="Search case, skill, output…"
+          aria-label="Search results"
+        />
+        <div class="filters">
+          <select id="agentFilter" aria-label="Filter by agent">
+            <option value="">All agents</option>
+          </select>
+          <select id="variantFilter" aria-label="Filter by variant">
+            <option value="">All variants</option>
+            <option value="with-skill">With skills</option>
+            <option value="baseline">Baseline (no skills)</option>
+          </select>
+          <select id="versionFilter" aria-label="Filter by content version">
+            <option value="">All content versions</option>
+          </select>
+          <select id="modelFilter" aria-label="Filter by model">
+            <option value="">All models</option>
+          </select>
+          <select id="caseFilter" aria-label="Filter by test case">
+            <option value="">All test cases</option>
+          </select>
+          <select id="judgeFilter" aria-label="Filter by status and judgments">
+            <option value="">All judgment states</option>
+            <option value="errors">
+              ⚠️ Execution errors (crashed / non-zero / timeout)
+            </option>
+            <option value="timeout">⏱️ Timeouts</option>
+            <option value="judged">Judged only</option>
+            <option value="unjudged">Unjudged only</option>
+            <option value="passed">Judged: Passed</option>
+            <option value="failed">Judged: Failed</option>
+          </select>
+          <select id="timeFilter" aria-label="Filter by time">
+            <option value="">All time</option>
+            <option value="1">Last hour</option>
+            <option value="24">Last 24h</option>
+            <option value="168">Last 7d</option>
+            <option value="720">Last 30d</option>
+          </select>
         </div>
-        <label class="pick" style="font-size:12px;color:var(--muted);cursor:pointer">
-          <input type="checkbox" id="runCustomOverride"> Override with single uniform config
-        </label>
-      </div>
-      <div id="runSelectionGroups"></div>
-    </div>
+        <div class="view">
+          <select id="groupBy" aria-label="Group results by">
+            <option value="case">Group by test case</option>
+            <option value="fingerprint">
+              Group by content fingerprint (drift-free)
+            </option>
+            <option value="skill-hash">Group by skill version hash</option>
+            <option value="agent">Group by agent</option>
+            <option value="agent-variant">Group by agent & variant</option>
+            <option value="variant">
+              Group by variant (skill vs baseline)
+            </option>
+            <option value="model">Group by model</option>
+            <option value="none">No grouping</option>
+          </select>
+        </div>
+      </section>
 
-    <div id="runSingleConfigContainer">
-      <div class="grid4">
-        <label>Agent<select id="runAgent"><option>claude</option><option>codex</option><option>opencode</option><option>agy</option><option>antigravity</option></select></label>
-        <label>Variant<select id="runVariant"><option value="with-skill">With skills</option><option value="baseline">Baseline (no skills)</option></select></label>
-        <label>Model (optional)<input id="runModel" placeholder="provider/model or CLI model id"></label>
-        <label>Timeout per eval (ms)<input id="runTimeout" type="number" value="180000"></label>
+      <div class="selectionbar" id="selectionBar">
+        <label class="pick"
+          ><input type="checkbox" id="selectVisible" /> Select visible</label
+        >
+        <div class="tally">
+          <span><b id="selectedCount">0</b> selected</span>
+          <span><b id="visibleCount">0</b> visible</span>
+          <label
+            ><input id="autoRefresh" type="checkbox" checked />
+            auto-refresh</label
+          >
+        </div>
       </div>
-      <div style="margin-top:var(--s2);">
-        <label>Parallel workers (concurrency)<select id="runConcurrency"><option value="auto">Auto (System adaptive CPU & memory)</option><option value="1">1 (Sequential)</option><option value="2" selected>2 Parallel workers</option><option value="3">3 Parallel workers</option><option value="4">4 Parallel workers</option><option value="6">6 Parallel workers</option></select></label>
+
+      <section id="results"></section>
+    </main>
+
+    <dialog id="detailDialog">
+      <div class="modal-head">
+        <strong id="detailTitle">Result</strong
+        ><button onclick="detailDialog.close()">Close</button>
       </div>
-      <div class="section" style="display:flex;flex-direction:column;gap:8px;">
-        <label class="pick"><input type="checkbox" id="runAll"> Run all cases</label>
-        <label class="pick" style="color:#d5e4ff;font-size:12.5px;"><input type="checkbox" id="runSkipPassed" checked> ⚡ Smart Skip: skip passing runs matching content fingerprint (drift-free)</label>
+      <div class="modal-body" id="detailBody"></div>
+    </dialog>
+
+    <dialog id="runDialog">
+      <div class="modal-head">
+        <strong>Run evaluations</strong
+        ><button onclick="runDialog.close()">Close</button>
       </div>
-      <div class="section" id="runCasesSection">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:var(--s2)">
-          <h3 style="margin:0">Cases</h3>
-          <div class="small">
-            <a href="#" onclick="selectAllRunCases(true);return false;" style="color:var(--accent);margin-right:10px;text-decoration:none;font-weight:600">Select all</a>
-            <a href="#" onclick="selectAllRunCases(false);return false;" style="color:var(--muted);text-decoration:none">Clear all</a>
+      <div class="modal-body">
+        <div
+          id="runSelectionMatrixContainer"
+          class="section"
+          style="display: none; margin-top: 0"
+        >
+          <div
+            style="
+              display: flex;
+              justify-content: space-between;
+              align-items: center;
+              margin-bottom: var(--s3);
+              padding-bottom: var(--s2);
+              border-bottom: 1px solid var(--line);
+            "
+          >
+            <div>
+              <h3 style="margin: 0; font-size: 13px; color: var(--text)">
+                Target Groups (<span id="runMatrixCount">0</span> selected runs)
+              </h3>
+              <div class="small" style="color: var(--muted)">
+                Executes each model, agent, and variant configuration in its own
+                grouped batch
+              </div>
+            </div>
+            <label
+              class="pick"
+              style="font-size: 12px; color: var(--muted); cursor: pointer"
+            >
+              <input type="checkbox" id="runCustomOverride" /> Override with
+              single uniform config
+            </label>
+          </div>
+          <div id="runSelectionGroups"></div>
+        </div>
+
+        <div id="runSingleConfigContainer">
+          <div class="grid4">
+            <label
+              >Agent<select id="runAgent">
+                <option>claude</option>
+                <option>codex</option>
+                <option>opencode</option>
+                <option>agy</option>
+                <option>antigravity</option>
+              </select></label
+            >
+            <label
+              >Variant<select id="runVariant">
+                <option value="with-skill">With skills</option>
+                <option value="baseline">Baseline (no skills)</option>
+              </select></label
+            >
+            <label
+              >Model (optional)<input
+                id="runModel"
+                placeholder="provider/model or CLI model id"
+            /></label>
+            <label
+              >Timeout per eval (ms)<input
+                id="runTimeout"
+                type="number"
+                value="180000"
+            /></label>
+          </div>
+          <div style="margin-top: var(--s2)">
+            <label
+              >Parallel workers (concurrency)<select id="runConcurrency">
+                <option value="auto">
+                  Auto (System adaptive CPU & memory)
+                </option>
+                <option value="1">1 (Sequential)</option>
+                <option value="2" selected>2 Parallel workers</option>
+                <option value="3">3 Parallel workers</option>
+                <option value="4">4 Parallel workers</option>
+                <option value="6">6 Parallel workers</option>
+              </select></label
+            >
+          </div>
+          <div
+            class="section"
+            style="display: flex; flex-direction: column; gap: 8px"
+          >
+            <label class="pick"
+              ><input type="checkbox" id="runAll" /> Run all cases</label
+            >
+            <label class="pick" style="color: #d5e4ff; font-size: 12.5px"
+              ><input type="checkbox" id="runSkipPassed" checked /> ⚡ Smart
+              Skip: skip passing runs matching content fingerprint
+              (drift-free)</label
+            >
+          </div>
+          <div class="section" id="runCasesSection">
+            <div
+              style="
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+                margin-bottom: var(--s2);
+              "
+            >
+              <h3 style="margin: 0">Cases</h3>
+              <div class="small">
+                <a
+                  href="#"
+                  onclick="
+                    selectAllRunCases(true);
+                    return false;
+                  "
+                  style="
+                    color: var(--accent);
+                    margin-right: 10px;
+                    text-decoration: none;
+                    font-weight: 600;
+                  "
+                  >Select all</a
+                >
+                <a
+                  href="#"
+                  onclick="
+                    selectAllRunCases(false);
+                    return false;
+                  "
+                  style="color: var(--muted); text-decoration: none"
+                  >Clear all</a
+                >
+              </div>
+            </div>
+            <div class="caselist" id="runCases"></div>
           </div>
         </div>
-        <div class="caselist" id="runCases"></div>
+
+        <div class="actions">
+          <button id="startRun" class="primary">Start run</button>
+        </div>
+        <div class="section"><pre id="runOutput">No run started.</pre></div>
       </div>
-    </div>
+    </dialog>
 
-    <div class="actions"><button id="startRun" class="primary">Start run</button></div>
-    <div class="section"><pre id="runOutput">No run started.</pre></div>
-  </div>
-</dialog>
+    <dialog id="judgeDialog">
+      <div class="modal-head">
+        <strong>LLM judge</strong
+        ><button onclick="judgeDialog.close()">Close</button>
+      </div>
+      <div class="modal-body">
+        <div class="grid4">
+          <label
+            >Judge agent<select id="judgeAgent">
+              <option>claude</option>
+              <option>codex</option>
+              <option>opencode</option>
+            </select></label
+          >
+          <label
+            >Judge model (optional)<input
+              id="judgeModel"
+              placeholder="model id"
+          /></label>
+          <label
+            >Timeout per result (ms)<input
+              id="judgeTimeout"
+              type="number"
+              value="180000"
+          /></label>
+          <label
+            >Parallel judges<select id="judgeConcurrency">
+              <option value="auto">Auto (System adaptive)</option>
+              <option value="1">1 (Sequential)</option>
+              <option value="2" selected>2 Parallel</option>
+              <option value="3">3 Parallel</option>
+              <option value="4">4 Parallel</option>
+            </select></label
+          >
+        </div>
+        <p class="small" style="margin: var(--s3) 0 0">
+          The judge receives only the stored result, rubric, and reason. Its
+          verdict is appended to <code>judgments[]</code> in the original result
+          JSON.
+        </p>
+        <div class="actions">
+          <button id="startJudge" class="primary">Judge selected</button>
+        </div>
+        <div class="section">
+          <pre id="judgeOutput">No judging started.</pre>
+        </div>
+      </div>
+    </dialog>
 
-<dialog id="judgeDialog">
-  <div class="modal-head"><strong>LLM judge</strong><button onclick="judgeDialog.close()">Close</button></div>
-  <div class="modal-body">
-    <div class="grid4">
-      <label>Judge agent<select id="judgeAgent"><option>claude</option><option>codex</option><option>opencode</option></select></label>
-      <label>Judge model (optional)<input id="judgeModel" placeholder="model id"></label>
-      <label>Timeout per result (ms)<input id="judgeTimeout" type="number" value="180000"></label>
-      <label>Parallel judges<select id="judgeConcurrency"><option value="auto">Auto (System adaptive)</option><option value="1">1 (Sequential)</option><option value="2" selected>2 Parallel</option><option value="3">3 Parallel</option><option value="4">4 Parallel</option></select></label>
-    </div>
-    <p class="small" style="margin:var(--s3) 0 0">The judge receives only the stored result, rubric, and reason. Its verdict is appended to <code>judgments[]</code> in the original result JSON.</p>
-    <div class="actions"><button id="startJudge" class="primary">Judge selected</button></div>
-    <div class="section"><pre id="judgeOutput">No judging started.</pre></div>
-  </div>
-</dialog>
+    <dialog id="editCaseDialog">
+      <div class="modal-head">
+        <strong id="editCaseTitle">Edit eval case</strong
+        ><button onclick="editCaseDialog.close()">Close</button>
+      </div>
+      <div class="modal-body">
+        <textarea id="caseEditor" class="code"></textarea>
+        <div class="actions">
+          <button id="saveCase" class="primary">Save case</button>
+        </div>
+      </div>
+    </dialog>
 
-<dialog id="editCaseDialog">
-  <div class="modal-head"><strong id="editCaseTitle">Edit eval case</strong><button onclick="editCaseDialog.close()">Close</button></div>
-  <div class="modal-body">
-    <textarea id="caseEditor" class="code"></textarea>
-    <div class="actions"><button id="saveCase" class="primary">Save case</button></div>
-  </div>
-</dialog>
+    <div id="taskDrawerBackdrop" class="drawer-backdrop"></div>
+    <aside
+      id="taskDrawer"
+      class="task-drawer"
+      aria-label="Running tasks and live output"
+    >
+      <div class="task-drawer-head">
+        <h2><span>⚡</span> Tasks & Output Stream</h2>
+        <div style="display: flex; align-items: center; gap: 10px">
+          <span
+            id="drawerRunningBadge"
+            class="tag-badge"
+            style="
+              background: #132238;
+              color: #7eb3ff;
+              border: 1px solid #28446e;
+            "
+            >0 running</span
+          >
+          <button
+            id="closeDrawerBtn"
+            style="
+              padding: 4px 10px;
+              font-size: 12px;
+              cursor: pointer;
+              background: #1b2230;
+              color: #c0d1eb;
+              border: 1px solid #2d3c52;
+              border-radius: 4px;
+            "
+          >
+            Close ✕
+          </button>
+        </div>
+      </div>
+      <div class="task-drawer-body" id="taskDrawerBody"></div>
+    </aside>
 
-<div id="taskDrawerBackdrop" class="drawer-backdrop"></div>
-<aside id="taskDrawer" class="task-drawer" aria-label="Running tasks and live output">
-  <div class="task-drawer-head">
-    <h2><span>⚡</span> Tasks & Output Stream</h2>
-    <div style="display:flex;align-items:center;gap:10px;">
-      <span id="drawerRunningBadge" class="tag-badge" style="background:#132238;color:#7eb3ff;border:1px solid #28446e">0 running</span>
-      <button id="closeDrawerBtn" style="padding:4px 10px;font-size:12px;cursor:pointer;background:#1b2230;color:#c0d1eb;border:1px solid #2d3c52;border-radius:4px">Close ✕</button>
-    </div>
-  </div>
-  <div class="task-drawer-body" id="taskDrawerBody"></div>
-</aside>
+    <div class="toast" id="toast"></div>
 
-<div class="toast" id="toast"></div>
+    <script>
+      const $ = (id) => document.getElementById(id);
+      let results = [];
+      let cases = [];
+      let meta = {};
+      let selected = new Set();
+      let editingCaseId = null;
+      let activeTasks = {};
+      let isTaskDrawerOpen = false;
+      let initialFilterState = null;
 
-<script>
-const $ = (id) => document.getElementById(id);
-let results = [];
-let cases = [];
-let meta = {};
-let selected = new Set();
-let editingCaseId = null;
-let activeTasks = {};
-let isTaskDrawerOpen = false;
-let initialFilterState = null;
+      function syncUrlToState() {
+        const p = new URLSearchParams(window.location.search);
+        if (p.has("q")) $("search").value = p.get("q");
+        if (p.has("variant")) $("variantFilter").value = p.get("variant");
+        if (p.has("judge")) $("judgeFilter").value = p.get("judge");
+        if (p.has("time")) $("timeFilter").value = p.get("time");
+        if (p.has("groupBy")) $("groupBy").value = p.get("groupBy");
 
-function syncUrlToState() {
-  const p = new URLSearchParams(window.location.search);
-  if (p.has('q')) $('search').value = p.get('q');
-  if (p.has('variant')) $('variantFilter').value = p.get('variant');
-  if (p.has('judge')) $('judgeFilter').value = p.get('judge');
-  if (p.has('time')) $('timeFilter').value = p.get('time');
-  if (p.has('groupBy')) $('groupBy').value = p.get('groupBy');
+        initialFilterState = {
+          agent: p.get("agent") || "",
+          model: p.get("model") || "",
+          case: p.get("case") || "",
+          version: p.get("version") || p.get("commit") || "",
+        };
+      }
 
-  initialFilterState = {
-    agent: p.get('agent') || '',
-    model: p.get('model') || '',
-    case: p.get('case') || '',
-    version: p.get('version') || p.get('commit') || ''
-  };
-}
+      function syncStateToUrl() {
+        const p = new URLSearchParams();
+        const q = $("search").value.trim();
+        if (q) p.set("q", q);
+        const agent = $("agentFilter").value;
+        if (agent) p.set("agent", agent);
+        const variant = $("variantFilter").value;
+        if (variant) p.set("variant", variant);
+        const judge = $("judgeFilter").value;
+        if (judge) p.set("judge", judge);
+        const version = $("versionFilter").value;
+        if (version) p.set("version", version);
+        const model = $("modelFilter").value;
+        if (model) p.set("model", model);
+        const caseId = $("caseFilter").value;
+        if (caseId) p.set("case", caseId);
+        const time = $("timeFilter").value;
+        if (time) p.set("time", time);
+        const groupBy = $("groupBy").value;
+        if (groupBy && groupBy !== "case") p.set("groupBy", groupBy);
 
-function syncStateToUrl() {
-  const p = new URLSearchParams();
-  const q = $('search').value.trim();
-  if (q) p.set('q', q);
-  const agent = $('agentFilter').value;
-  if (agent) p.set('agent', agent);
-  const variant = $('variantFilter').value;
-  if (variant) p.set('variant', variant);
-  const judge = $('judgeFilter').value;
-  if (judge) p.set('judge', judge);
-  const version = $('versionFilter').value;
-  if (version) p.set('version', version);
-  const model = $('modelFilter').value;
-  if (model) p.set('model', model);
-  const caseId = $('caseFilter').value;
-  if (caseId) p.set('case', caseId);
-  const time = $('timeFilter').value;
-  if (time) p.set('time', time);
-  const groupBy = $('groupBy').value;
-  if (groupBy && groupBy !== 'case') p.set('groupBy', groupBy);
+        const queryString = p.toString();
+        const newUrl =
+          window.location.pathname + (queryString ? "?" + queryString : "");
+        if (window.location.search !== (queryString ? "?" + queryString : "")) {
+          window.history.replaceState(null, "", newUrl);
+        }
+      }
 
-  const queryString = p.toString();
-  const newUrl = window.location.pathname + (queryString ? '?' + queryString : '');
-  if (window.location.search !== (queryString ? '?' + queryString : '')) {
-    window.history.replaceState(null, '', newUrl);
-  }
-}
+      function esc(value = "") {
+        return String(value).replace(
+          /[&<>"']/g,
+          (c) =>
+            ({
+              "&": "&amp;",
+              "<": "&lt;",
+              ">": "&gt;",
+              '"': "&quot;",
+              "'": "&#039;",
+            })[c],
+        );
+      }
+      let activeRetries = {};
+      let activeJudgments = {};
+      let currentDetailFile = null;
 
-function esc(value='') {
-  return String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]));
-}
-let activeRetries = {};
-let activeJudgments = {};
-let currentDetailFile = null;
+      function stripAnsi(s = "") {
+        return String(s).replace(/\x1b\[[0-?]*[ -/]*[@-~]/g, "");
+      }
+      function variantOf(r) {
+        if (
+          r.variant === "baseline" ||
+          r._file?.includes("-baseline") ||
+          r._file?.includes("/baseline") ||
+          r._file?.includes("baseline/")
+        )
+          return "baseline";
+        return "with-skill";
+      }
+      function commitOf(r) {
+        return (
+          r.commit ||
+          (r.commitHash ? r.commitHash.slice(0, 7) : null) ||
+          "unversioned"
+        );
+      }
+      function commitLabel(r) {
+        const c = commitOf(r);
+        if (c === "unversioned") return "Unversioned / Legacy runs";
+        const isHead =
+          meta.git?.commit &&
+          (c === meta.git.commit || r.commitHash === meta.git.commitHash);
+        const msg = r.commitMsg ? ` (${r.commitMsg.slice(0, 45)})` : "";
+        return `${isHead ? "HEAD ⭐ " : ""}${c}${msg}`;
+      }
 
-function stripAnsi(s='') { return String(s).replace(/\x1b\[[0-?]*[ -/]*[@-~]/g, ''); }
-function variantOf(r) {
-  if (r.variant === 'baseline' || r._file?.includes('-baseline') || r._file?.includes('/baseline') || r._file?.includes('baseline/')) return 'baseline';
-  return 'with-skill';
-}
-function commitOf(r) {
-  return r.commit || (r.commitHash ? r.commitHash.slice(0, 7) : null) || 'unversioned';
-}
-function commitLabel(r) {
-  const c = commitOf(r);
-  if (c === 'unversioned') return 'Unversioned / Legacy runs';
-  const isHead = meta.git?.commit && (c === meta.git.commit || r.commitHash === meta.git.commitHash);
-  const msg = r.commitMsg ? ` (${r.commitMsg.slice(0, 45)})` : '';
-  return `${isHead ? 'HEAD ⭐ ' : ''}${c}${msg}`;
-}
+      function openTaskDrawer() {
+        isTaskDrawerOpen = true;
+        $("taskDrawer").classList.add("open");
+        $("taskDrawerBackdrop").classList.add("open");
+        renderTaskDrawer();
+      }
 
-function openTaskDrawer() {
-  isTaskDrawerOpen = true;
-  $('taskDrawer').classList.add('open');
-  $('taskDrawerBackdrop').classList.add('open');
-  renderTaskDrawer();
-}
+      function closeTaskDrawer() {
+        isTaskDrawerOpen = false;
+        $("taskDrawer").classList.remove("open");
+        $("taskDrawerBackdrop").classList.remove("open");
+      }
 
-function closeTaskDrawer() {
-  isTaskDrawerOpen = false;
-  $('taskDrawer').classList.remove('open');
-  $('taskDrawerBackdrop').classList.remove('open');
-}
+      function renderTaskDrawer() {
+        const body = $("taskDrawerBody");
+        if (!body) return;
+        const tasks = Object.values(activeTasks);
+        const running = tasks.filter((t) => t.status === "running");
+        $("drawerRunningBadge").textContent = `${running.length} running`;
+        $("drawerRunningBadge").style.background = running.length
+          ? "#132845"
+          : "#141a24";
+        $("drawerRunningBadge").style.color = running.length
+          ? "#7eb3ff"
+          : "#8fa0b5";
 
-function renderTaskDrawer() {
-  const body = $('taskDrawerBody');
-  if (!body) return;
-  const tasks = Object.values(activeTasks);
-  const running = tasks.filter(t => t.status === 'running');
-  $('drawerRunningBadge').textContent = `${running.length} running`;
-  $('drawerRunningBadge').style.background = running.length ? '#132845' : '#141a24';
-  $('drawerRunningBadge').style.color = running.length ? '#7eb3ff' : '#8fa0b5';
-
-  if (!tasks.length) {
-    body.innerHTML = `
+        if (!tasks.length) {
+          body.innerHTML = `
       <div class="empty-tasks">
         <strong>No active or recent tasks</strong>
         <span>Background evaluation runs, retries, and LLM judging stream logs here live.</span>
       </div>`;
-    return;
-  }
+          return;
+        }
 
-  // Preserve log scroll positions by task ID
-  const scrollPositions = new Map();
-  body.querySelectorAll('[data-task-log]').forEach(el => {
-    const taskId = el.getAttribute('data-task-log');
-    const isAtBottom = el.scrollHeight - el.scrollTop <= el.clientHeight + 15;
-    scrollPositions.set(taskId, { isAtBottom, scrollTop: el.scrollTop });
-  });
+        // Preserve log scroll positions by task ID
+        const scrollPositions = new Map();
+        body.querySelectorAll("[data-task-log]").forEach((el) => {
+          const taskId = el.getAttribute("data-task-log");
+          const isAtBottom =
+            el.scrollHeight - el.scrollTop <= el.clientHeight + 15;
+          scrollPositions.set(taskId, { isAtBottom, scrollTop: el.scrollTop });
+        });
 
-  // Sort tasks: running first, then latest startedAt
-  const sorted = [...tasks].sort((a, b) => {
-    if (a.status === 'running' && b.status !== 'running') return -1;
-    if (a.status !== 'running' && b.status === 'running') return 1;
-    return new Date(b.startedAt).getTime() - new Date(a.startedAt).getTime();
-  });
+        // Sort tasks: running first, then latest startedAt
+        const sorted = [...tasks].sort((a, b) => {
+          if (a.status === "running" && b.status !== "running") return -1;
+          if (a.status !== "running" && b.status === "running") return 1;
+          return (
+            new Date(b.startedAt).getTime() - new Date(a.startedAt).getTime()
+          );
+        });
 
-  body.innerHTML = sorted.map(t => {
-    const isRunning = t.status === 'running';
-    const isSuccess = t.status === 'completed';
-    const typeCls = t.type === 'run' ? 'background:#132742;color:#7eb3ff;border:1px solid #234675'
-      : t.type === 'retry' ? 'background:#2d1f08;color:#e6a640;border:1px solid #573a0e'
-      : 'background:#241538;color:#cb94ff;border:1px solid #4a2973';
+        body.innerHTML = sorted
+          .map((t) => {
+            const isRunning = t.status === "running";
+            const isSuccess = t.status === "completed";
+            const typeCls =
+              t.type === "run"
+                ? "background:#132742;color:#7eb3ff;border:1px solid #234675"
+                : t.type === "retry"
+                  ? "background:#2d1f08;color:#e6a640;border:1px solid #573a0e"
+                  : "background:#241538;color:#cb94ff;border:1px solid #4a2973";
 
-    const statusBadge = isRunning
-      ? '<span class="tag-badge" style="background:#132238;color:#7eb3ff;border:1px solid #28446e;">⏳ Running…</span>'
-      : isSuccess
-      ? '<span class="tag-badge met">✓ Completed</span>'
-      : '<span class="tag-badge missed">✕ Failed</span>';
+            const statusBadge = isRunning
+              ? '<span class="tag-badge" style="background:#132238;color:#7eb3ff;border:1px solid #28446e;">⏳ Running…</span>'
+              : isSuccess
+                ? '<span class="tag-badge met">✓ Completed</span>'
+                : '<span class="tag-badge missed">✕ Failed</span>';
 
-    const stopBtn = isRunning
-      ? `<button class="btn-stop-task" data-kill-task="${esc(t.id)}" title="Stop this task" style="background:#3b1219;color:#ff6b6b;border:1px solid #5c1e27;padding:3px 10px;border-radius:6px;cursor:pointer;font-size:12px;font-weight:600;white-space:nowrap;">⏹ Stop</button>`
-      : '';
+            const stopBtn = isRunning
+              ? `<button class="btn-stop-task" data-kill-task="${esc(t.id)}" title="Stop this task" style="background:#3b1219;color:#ff6b6b;border:1px solid #5c1e27;padding:3px 10px;border-radius:6px;cursor:pointer;font-size:12px;font-weight:600;white-space:nowrap;">⏹ Stop</button>`
+              : "";
 
-    // Combine stdout and stderr for a complete log view
-    const rawLogs = [t.stdout || '', t.stderr || ''].join('').trim();
-    const cleanLogs = stripAnsi(rawLogs);
+            // Combine stdout and stderr for a complete log view
+            const rawLogs = [t.stdout || "", t.stderr || ""].join("").trim();
+            const cleanLogs = stripAnsi(rawLogs);
 
-    return `
+            return `
       <div class="task-card ${t.status}">
         <div class="task-card-head">
           <div style="display:flex;flex-direction:column;gap:4px;">
@@ -636,274 +1692,450 @@ function renderTaskDrawer() {
             <div class="small" style="color:var(--muted);display:flex;gap:8px;flex-wrap:wrap;">
               <span>Agent: <code>${esc(t.agent)}</code></span>
               <span>Model: <code>${esc(t.model)}</code></span>
-              ${t.durationMs ? `<span>Duration: <b>${Math.round(t.durationMs/1000)}s</b></span>` : `<span>Started: ${when(t.startedAt)}</span>`}
+              ${t.durationMs ? `<span>Duration: <b>${Math.round(t.durationMs / 1000)}s</b></span>` : `<span>Started: ${when(t.startedAt)}</span>`}
             </div>
           </div>
           <div style="display:flex;align-items:center;gap:6px;">${stopBtn}${statusBadge}</div>
         </div>
-        ${cleanLogs ? `
+        ${
+          cleanLogs
+            ? `
           <pre class="task-log-stream" data-task-log="${esc(t.id)}">${esc(cleanLogs)}</pre>
-        ` : `
+        `
+            : `
           <div class="small" style="color:var(--muted);font-style:italic;padding:4px 0">Waiting for process output…</div>
-        `}
+        `
+        }
       </div>
     `;
-  }).join('');
+          })
+          .join("");
 
-  // Restore or follow log streams
-  body.querySelectorAll('[data-task-log]').forEach(el => {
-    const taskId = el.getAttribute('data-task-log');
-    const pos = scrollPositions.get(taskId);
-    if (!pos || pos.isAtBottom) {
-      el.scrollTop = el.scrollHeight;
-    } else {
-      el.scrollTop = pos.scrollTop;
-    }
-  });
+        // Restore or follow log streams
+        body.querySelectorAll("[data-task-log]").forEach((el) => {
+          const taskId = el.getAttribute("data-task-log");
+          const pos = scrollPositions.get(taskId);
+          if (!pos || pos.isAtBottom) {
+            el.scrollTop = el.scrollHeight;
+          } else {
+            el.scrollTop = pos.scrollTop;
+          }
+        });
 
-  // Wire up stop buttons via event delegation
-  body.querySelectorAll('.btn-stop-task').forEach(btn => {
-    btn.onclick = async (e) => {
-      e.stopPropagation();
-      const taskId = btn.getAttribute('data-kill-task');
-      if (!taskId) return;
-      btn.disabled = true;
-      btn.textContent = 'Stopping…';
-      try {
-        await api('/api/tasks/kill', { method: 'POST', body: JSON.stringify({ taskId }) });
-        toast('Task stopped');
-        await refresh();
-      } catch (err) {
-        toast('Stop failed: ' + err.message);
+        // Wire up stop buttons via event delegation
+        body.querySelectorAll(".btn-stop-task").forEach((btn) => {
+          btn.onclick = async (e) => {
+            e.stopPropagation();
+            const taskId = btn.getAttribute("data-kill-task");
+            if (!taskId) return;
+            btn.disabled = true;
+            btn.textContent = "Stopping…";
+            try {
+              await api("/api/tasks/kill", {
+                method: "POST",
+                body: JSON.stringify({ taskId }),
+              });
+              toast("Task stopped");
+              await refresh();
+            } catch (err) {
+              toast("Stop failed: " + err.message);
+            }
+          };
+        });
       }
-    };
-  });
-}
-function modelOf(r) { return r.model || 'not recorded'; }
-function latestJudgment(r) { return Array.isArray(r.judgments) && r.judgments.length ? r.judgments[r.judgments.length-1] : null; }
-function scoreOf(r) {
-  const j = latestJudgment(r);
-  const v = j?.verdict;
-  return v && Number.isFinite(Number(v.score)) ? `${v.score}/${v.maxScore ?? r.rubric?.maxScore ?? '?'}` : '—';
-}
-function statusOf(r) {
-  if (activeJudgments[r._file]) return {text:'judging… ⚖️', cls:'accent'};
-  if (activeRetries[r._file]) return {text:'retrying… ⏳', cls:'warn'};
-  if (r.exitCode !== 0) return {text:'execution error', cls:'bad'};
-  const j = latestJudgment(r);
-  if (!j?.verdict) return {text:'unjudged', cls:'muted'};
-  return j.verdict.pass ? {text:'pass', cls:'good'} : {text:'fail', cls:'bad'};
-}
-function when(value) {
-  if (!value) return '—';
-  const d = new Date(value);
-  return Number.isNaN(d.getTime()) ? value : d.toLocaleString();
-}
-function uniq(values){ return [...new Set(values.filter(Boolean))].sort((a,b)=>String(a).localeCompare(String(b))); }
-
-async function api(url, options={}) {
-  const res = await fetch(url, {headers:{'content-type':'application/json'}, ...options});
-  const body = await res.json().catch(()=>({}));
-  if (!res.ok) throw new Error(body.error || `HTTP ${res.status}`);
-  return body;
-}
-function toast(msg) {
-  $('toast').textContent = msg; $('toast').style.display='block';
-  setTimeout(()=>$('toast').style.display='none', 2400);
-}
-
-// Sticky offsets are measured, never assumed: the header grows when paths wrap.
-const header = document.querySelector('header');
-const syncHeaderHeight = () => document.documentElement.style.setProperty('--header-h', `${Math.round(header.getBoundingClientRect().height)}px`);
-function syncTheadHeight() {
-  const thead = document.querySelector('#results thead');
-  if (thead) document.documentElement.style.setProperty('--thead-h', `${Math.round(thead.getBoundingClientRect().height)}px`);
-}
-new ResizeObserver(syncHeaderHeight).observe(header);
-syncHeaderHeight();
-
-async function refresh() {
-  const [r,c,m] = await Promise.all([api('/api/results'),api('/api/cases'),api('/api/meta')]);
-  results = r.results; cases = c.cases; meta = m;
-  activeRetries = r.activeRetries || {};
-  activeJudgments = r.activeJudgments || {};
-  activeTasks = r.activeTasks || {};
-
-  const runningCount = Object.values(activeTasks).filter(t => t.status === 'running').length;
-  if (runningCount > 0) {
-    $('taskPulse').className = 'pulse-indicator running';
-    $('taskStatusText').textContent = `${runningCount} Running ⏳`;
-    $('taskDrawerBtn').classList.add('active');
-  } else {
-    $('taskPulse').className = 'pulse-indicator';
-    const totalCount = Object.keys(activeTasks).length;
-    $('taskStatusText').textContent = totalCount ? `Tasks (${totalCount})` : 'Tasks';
-    $('taskDrawerBtn').classList.remove('active');
-  }
-
-  if (isTaskDrawerOpen) {
-    renderTaskDrawer();
-  }
-
-  const tail = (p, n=2) => String(p||'').split('/').filter(Boolean).slice(-n).join('/') || '—';
-  const gitStr = meta.git?.commit ? ` · git: ${meta.git.commit}${meta.git.dirty ? '*' : ''}` : '';
-  $('repoMeta').textContent = `${tail(meta.repoRoot,1)} · ${tail(meta.resultsRoot)} · runner: ${meta.runner ? tail(meta.runner) : 'not found'}${gitStr}`;
-  $('repoMeta').title = `${meta.repoRoot} · ${meta.resultsRoot} · runner: ${meta.runner || 'not found'}${gitStr}`;
-  if ($('runCurrentCommit') && meta.git?.commit) {
-    $('runCurrentCommit').textContent = `${meta.git.commit} (${meta.git.branch || 'HEAD'})`;
-  }
-  fillFilters(); render();
-  if (!runDialog.open) renderRunCases();
-  if (detailDialog.open && currentDetailFile) {
-    window.openDetail(encodeURIComponent(currentDetailFile));
-  }
-}
-
-function fillSelect(id, values, current, label) {
-  const el=$(id); el.innerHTML=`<option value="">${label}</option>` + values.map(v=>`<option value="${esc(v)}">${esc(v)}</option>`).join('');
-  el.value=current || '';
-}
-function fillFilters() {
-  const desiredAgent = initialFilterState?.agent !== undefined ? initialFilterState.agent : ($('agentFilter')?.value || '');
-  const desiredModel = initialFilterState?.model !== undefined ? initialFilterState.model : ($('modelFilter')?.value || '');
-  const desiredCase = initialFilterState?.case !== undefined ? initialFilterState.case : ($('caseFilter')?.value || '');
-  const desiredVersion = initialFilterState?.version !== undefined ? initialFilterState.version : ($('versionFilter')?.value || '');
-  initialFilterState = null;
-
-  fillSelect('agentFilter', uniq(results.map(r=>r.agent)), desiredAgent, 'All agents');
-  fillSelect('modelFilter', uniq(results.map(modelOf)), desiredModel, 'All models');
-  fillSelect('caseFilter', uniq(results.map(r=>r.id)), desiredCase, 'All test cases');
-
-  const fpSet = new Map();
-  for (const r of results) {
-    if (r.evalFingerprint && !fpSet.has(r.evalFingerprint)) {
-      fpSet.set(r.evalFingerprint, `fp:${r.evalFingerprint} · ${r.id} (${variantOf(r)==='baseline'?'baseline':'with skill'})`);
-    }
-  }
-
-  const versionEl = $('versionFilter');
-  let filterHtml = '<option value="">All content versions</option>';
-  for (const [fp, label] of fpSet.entries()) {
-    filterHtml += `<option value="${esc(fp)}">${esc(label)}</option>`;
-  }
-  versionEl.innerHTML = filterHtml;
-  versionEl.value = desiredVersion || '';
-}
-
-function filtered() {
-  const q=$('search').value.trim().toLowerCase();
-  const agent=$('agentFilter').value, variant=$('variantFilter').value, model=$('modelFilter').value, caseId=$('caseFilter').value;
-  const version=$('versionFilter').value, judge=$('judgeFilter').value;
-  const hours=Number($('timeFilter').value||0), cutoff=hours ? Date.now()-hours*3600e3 : 0;
-  return results.filter(r=>{
-    if(agent && r.agent!==agent) return false;
-    if(variant && variantOf(r)!==variant) return false;
-    if(model && modelOf(r)!==model) return false;
-    if(caseId && r.id!==caseId) return false;
-    if(version && r.evalFingerprint !== version) return false;
-    if(cutoff && new Date(r.startedAt||r._mtime).getTime()<cutoff) return false;
-    if(judge) {
-      if(judge === 'errors') {
-        const hasErr = r.exitCode !== 0 || Boolean(r.signal) || Boolean(r.error) || (r.exitCode === null && !r.dryRun);
-        if(!hasErr) return false;
-      } else {
-        const lj = latestJudgment(r);
-        const hasVerdict = Boolean(lj?.verdict);
-        if(judge === 'judged' && !hasVerdict) return false;
-        if(judge === 'unjudged' && hasVerdict) return false;
-        if(judge === 'passed' && (!hasVerdict || !lj.verdict.pass)) return false;
-        if(judge === 'failed' && (!hasVerdict || lj.verdict.pass)) return false;
+      function modelOf(r) {
+        return r.model || "not recorded";
       }
-    }
-    if(q) {
-      const vText = variantOf(r) === 'baseline' ? 'baseline no skills' : 'with skill skills';
-      const cText = [r.commit, r.commitMsg, r.branch, r.evalFingerprint, r.skillHash].filter(Boolean).join(' ');
-      const hay=[r.id,r.skill,r.agent,modelOf(r),vText,cText,r.stdout,r.stderr,r.reason].join('\n').toLowerCase();
-      if(!hay.includes(q)) return false;
-    }
-    return true;
-  });
-}
+      function latestJudgment(r) {
+        return Array.isArray(r.judgments) && r.judgments.length
+          ? r.judgments[r.judgments.length - 1]
+          : null;
+      }
+      function scoreOf(r) {
+        const j = latestJudgment(r);
+        const v = j?.verdict;
+        return v && Number.isFinite(Number(v.score))
+          ? `${v.score}/${v.maxScore ?? r.rubric?.maxScore ?? "?"}`
+          : "—";
+      }
+      function statusOf(r) {
+        if (activeJudgments[r._file])
+          return { text: "judging… ⚖️", cls: "accent" };
+        if (activeRetries[r._file])
+          return { text: "retrying… ⏳", cls: "warn" };
+        if (r.status === "timeout")
+          return { text: "timeout ⏱", cls: "warn" };
+        if (r.status === "execution-error" || (r.exitCode !== 0 && r.exitCode !== null))
+          return { text: "execution error", cls: "bad" };
+        if (r.exitCode === null && r.signal)
+          return { text: "killed", cls: "bad" };
+        const j = latestJudgment(r);
+        if (!j?.verdict) return { text: "unjudged", cls: "muted" };
+        return j.verdict.pass
+          ? { text: "pass", cls: "good" }
+          : { text: "fail", cls: "bad" };
+      }
+      function when(value) {
+        if (!value) return "—";
+        const d = new Date(value);
+        return Number.isNaN(d.getTime()) ? value : d.toLocaleString();
+      }
+      function uniq(values) {
+        return [...new Set(values.filter(Boolean))].sort((a, b) =>
+          String(a).localeCompare(String(b)),
+        );
+      }
 
-function filterByErrors() {
-  const jf = $('judgeFilter');
-  if (jf) {
-    jf.value = 'errors';
-    syncUrlState();
-    render();
-  }
-}
+      async function api(url, options = {}) {
+        const res = await fetch(url, {
+          headers: { "content-type": "application/json" },
+          ...options,
+        });
+        const body = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(body.error || `HTTP ${res.status}`);
+        return body;
+      }
+      function toast(msg) {
+        $("toast").textContent = msg;
+        $("toast").style.display = "block";
+        setTimeout(() => ($("toast").style.display = "none"), 2400);
+      }
 
-function renderMetrics(view) {
-  const judged=view.filter(r=>latestJudgment(r)?.verdict);
-  const passed=judged.filter(r=>latestJudgment(r).verdict.pass).length;
-  const failed=judged.length-passed;
-  const execErrors=view.filter(r=>r.exitCode!==0 || Boolean(r.signal) || Boolean(r.error)).length;
-  const passRate=judged.length ? Math.round(passed/judged.length*100) : null;
-  const failRate=judged.length ? Math.round(failed/judged.length*100) : null;
-  const passRateCls=passRate===null ? 'muted' : passRate>=80 ? 'good' : passRate>=50 ? 'warn' : 'bad';
-  const failRateCls=failRate===null ? 'muted' : failRate===0 ? 'good' : failRate>30 ? 'bad' : 'warn';
-  const baselineRuns = view.filter(r => variantOf(r) === 'baseline').length;
-  const skillRuns = view.filter(r => variantOf(r) === 'with-skill').length;
-  $('metrics').innerHTML=`
+      // Sticky offsets are measured, never assumed: the header grows when paths wrap.
+      const header = document.querySelector("header");
+      const syncHeaderHeight = () =>
+        document.documentElement.style.setProperty(
+          "--header-h",
+          `${Math.round(header.getBoundingClientRect().height)}px`,
+        );
+      function syncTheadHeight() {
+        const thead = document.querySelector("#results thead");
+        if (thead)
+          document.documentElement.style.setProperty(
+            "--thead-h",
+            `${Math.round(thead.getBoundingClientRect().height)}px`,
+          );
+      }
+      new ResizeObserver(syncHeaderHeight).observe(header);
+      syncHeaderHeight();
+
+      async function refresh() {
+        const [r, c, m] = await Promise.all([
+          api("/api/results"),
+          api("/api/cases"),
+          api("/api/meta"),
+        ]);
+        results = r.results;
+        cases = c.cases;
+        meta = m;
+        activeRetries = r.activeRetries || {};
+        activeJudgments = r.activeJudgments || {};
+        activeTasks = r.activeTasks || {};
+
+        const runningCount = Object.values(activeTasks).filter(
+          (t) => t.status === "running",
+        ).length;
+        if (runningCount > 0) {
+          $("taskPulse").className = "pulse-indicator running";
+          $("taskStatusText").textContent = `${runningCount} Running ⏳`;
+          $("taskDrawerBtn").classList.add("active");
+        } else {
+          $("taskPulse").className = "pulse-indicator";
+          const totalCount = Object.keys(activeTasks).length;
+          $("taskStatusText").textContent = totalCount
+            ? `Tasks (${totalCount})`
+            : "Tasks";
+          $("taskDrawerBtn").classList.remove("active");
+        }
+
+        if (isTaskDrawerOpen) {
+          renderTaskDrawer();
+        }
+
+        const tail = (p, n = 2) =>
+          String(p || "")
+            .split("/")
+            .filter(Boolean)
+            .slice(-n)
+            .join("/") || "—";
+        const gitStr = meta.git?.commit
+          ? ` · git: ${meta.git.commit}${meta.git.dirty ? "*" : ""}`
+          : "";
+        $("repoMeta").textContent =
+          `${tail(meta.repoRoot, 1)} · ${tail(meta.resultsRoot)} · runner: ${meta.runner ? tail(meta.runner) : "not found"}${gitStr}`;
+        $("repoMeta").title =
+          `${meta.repoRoot} · ${meta.resultsRoot} · runner: ${meta.runner || "not found"}${gitStr}`;
+        if ($("runCurrentCommit") && meta.git?.commit) {
+          $("runCurrentCommit").textContent =
+            `${meta.git.commit} (${meta.git.branch || "HEAD"})`;
+        }
+        fillFilters();
+        render();
+        if (!runDialog.open) renderRunCases();
+        if (detailDialog.open && currentDetailFile) {
+          window.openDetail(encodeURIComponent(currentDetailFile));
+        }
+      }
+
+      function fillSelect(id, values, current, label) {
+        const el = $(id);
+        el.innerHTML =
+          `<option value="">${label}</option>` +
+          values
+            .map((v) => `<option value="${esc(v)}">${esc(v)}</option>`)
+            .join("");
+        el.value = current || "";
+      }
+      function fillFilters() {
+        const desiredAgent =
+          initialFilterState?.agent !== undefined
+            ? initialFilterState.agent
+            : $("agentFilter")?.value || "";
+        const desiredModel =
+          initialFilterState?.model !== undefined
+            ? initialFilterState.model
+            : $("modelFilter")?.value || "";
+        const desiredCase =
+          initialFilterState?.case !== undefined
+            ? initialFilterState.case
+            : $("caseFilter")?.value || "";
+        const desiredVersion =
+          initialFilterState?.version !== undefined
+            ? initialFilterState.version
+            : $("versionFilter")?.value || "";
+        initialFilterState = null;
+
+        fillSelect(
+          "agentFilter",
+          uniq(results.map((r) => r.agent)),
+          desiredAgent,
+          "All agents",
+        );
+        fillSelect(
+          "modelFilter",
+          uniq(results.map(modelOf)),
+          desiredModel,
+          "All models",
+        );
+        fillSelect(
+          "caseFilter",
+          uniq(results.map((r) => r.id)),
+          desiredCase,
+          "All test cases",
+        );
+
+        const fpSet = new Map();
+        for (const r of results) {
+          if (r.evalFingerprint && !fpSet.has(r.evalFingerprint)) {
+            fpSet.set(
+              r.evalFingerprint,
+              `fp:${r.evalFingerprint} · ${r.id} (${variantOf(r) === "baseline" ? "baseline" : "with skill"})`,
+            );
+          }
+        }
+
+        const versionEl = $("versionFilter");
+        let filterHtml = '<option value="">All content versions</option>';
+        for (const [fp, label] of fpSet.entries()) {
+          filterHtml += `<option value="${esc(fp)}">${esc(label)}</option>`;
+        }
+        versionEl.innerHTML = filterHtml;
+        versionEl.value = desiredVersion || "";
+      }
+
+      function filtered() {
+        const q = $("search").value.trim().toLowerCase();
+        const agent = $("agentFilter").value,
+          variant = $("variantFilter").value,
+          model = $("modelFilter").value,
+          caseId = $("caseFilter").value;
+        const version = $("versionFilter").value,
+          judge = $("judgeFilter").value;
+        const hours = Number($("timeFilter").value || 0),
+          cutoff = hours ? Date.now() - hours * 3600e3 : 0;
+        return results.filter((r) => {
+          if (agent && r.agent !== agent) return false;
+          if (variant && variantOf(r) !== variant) return false;
+          if (model && modelOf(r) !== model) return false;
+          if (caseId && r.id !== caseId) return false;
+          if (version && r.evalFingerprint !== version) return false;
+          if (cutoff && new Date(r.startedAt || r._mtime).getTime() < cutoff)
+            return false;
+          if (judge) {
+            if (judge === "errors") {
+              const hasErr =
+                r.exitCode !== 0 ||
+                Boolean(r.signal) ||
+                Boolean(r.error) ||
+                (r.exitCode === null && !r.dryRun);
+              if (!hasErr) return false;
+            } else if (judge === "timeout") {
+              if (r.status !== "timeout") return false;
+            } else {
+              const lj = latestJudgment(r);
+              const hasVerdict = Boolean(lj?.verdict);
+              if (judge === "judged" && !hasVerdict) return false;
+              if (judge === "unjudged" && hasVerdict) return false;
+              if (judge === "passed" && (!hasVerdict || !lj.verdict.pass))
+                return false;
+              if (judge === "failed" && (!hasVerdict || lj.verdict.pass))
+                return false;
+            }
+          }
+          if (q) {
+            const vText =
+              variantOf(r) === "baseline"
+                ? "baseline no skills"
+                : "with skill skills";
+            const cText = [
+              r.commit,
+              r.commitMsg,
+              r.branch,
+              r.evalFingerprint,
+              r.skillHash,
+            ]
+              .filter(Boolean)
+              .join(" ");
+            const hay = [
+              r.id,
+              r.skill,
+              r.agent,
+              modelOf(r),
+              vText,
+              cText,
+              r.stdout,
+              r.stderr,
+              r.reason,
+            ]
+              .join("\n")
+              .toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        });
+      }
+
+      function filterByErrors() {
+        const jf = $("judgeFilter");
+        if (jf) {
+          jf.value = "errors";
+          syncUrlState();
+          render();
+        }
+      }
+
+      function renderMetrics(view) {
+        const judged = view.filter((r) => latestJudgment(r)?.verdict);
+        const passed = judged.filter(
+          (r) => latestJudgment(r).verdict.pass,
+        ).length;
+        const failed = judged.length - passed;
+        const execErrors = view.filter(
+          (r) => r.exitCode !== 0 || Boolean(r.signal) || Boolean(r.error),
+        ).length;
+        const passRate = judged.length
+          ? Math.round((passed / judged.length) * 100)
+          : null;
+        const failRate = judged.length
+          ? Math.round((failed / judged.length) * 100)
+          : null;
+        const passRateCls =
+          passRate === null
+            ? "muted"
+            : passRate >= 80
+              ? "good"
+              : passRate >= 50
+                ? "warn"
+                : "bad";
+        const failRateCls =
+          failRate === null
+            ? "muted"
+            : failRate === 0
+              ? "good"
+              : failRate > 30
+                ? "bad"
+                : "warn";
+        const baselineRuns = view.filter(
+          (r) => variantOf(r) === "baseline",
+        ).length;
+        const skillRuns = view.filter(
+          (r) => variantOf(r) === "with-skill",
+        ).length;
+        $("metrics").innerHTML = `
     <div class="metric lead">
-      <b class="${passRateCls}">${passRate===null?'—':passRate+'%'}</b>
+      <b class="${passRateCls}">${passRate === null ? "—" : passRate + "%"}</b>
       <span>Success rate (pass)</span>
-      <div class="foot">${passed} passed of ${judged.length} judged${judged.length<view.length?` · ${view.length-judged.length} unjudged`:''}</div>
+      <div class="foot">${passed} passed of ${judged.length} judged${judged.length < view.length ? ` · ${view.length - judged.length} unjudged` : ""}</div>
     </div>
     <div class="metric lead">
-      <b class="${failRateCls}">${failRate===null?'—':failRate+'%'}</b>
+      <b class="${failRateCls}">${failRate === null ? "—" : failRate + "%"}</b>
       <span>Failure rate</span>
       <div class="foot">${failed} failed of ${judged.length} judged</div>
     </div>
-    <div class="metric" onclick="filterByErrors()" style="cursor:${execErrors?'pointer':'default'};transition:background 0.15s" title="${execErrors?'Click to filter execution errors':''}">
-      <b class="${execErrors?'bad':''}">${execErrors}</b>
+    <div class="metric" onclick="filterByErrors()" style="cursor:${execErrors ? "pointer" : "default"};transition:background 0.15s" title="${execErrors ? "Click to filter execution errors" : ""}">
+      <b class="${execErrors ? "bad" : ""}">${execErrors}</b>
       <span>Execution errors</span>
-      <div class="foot">${execErrors?'Click to filter error runs':'0 process crashes'}</div>
+      <div class="foot">${execErrors ? "Click to filter error runs" : "0 process crashes"}</div>
     </div>
     <div class="statstrip">
       <div class="stat"><span>Runs</span><b>${view.length}</b></div>
       <div class="stat"><span>Skill / Base</span><b>${skillRuns} / ${baselineRuns}</b></div>
-      <div class="stat"><span>Cases</span><b>${uniq(view.map(r=>r.id)).length}</b></div>
-      <div class="stat"><span>Agents</span><b>${uniq(view.map(r=>r.agent)).length}</b></div>
+      <div class="stat"><span>Cases</span><b>${uniq(view.map((r) => r.id)).length}</b></div>
+      <div class="stat"><span>Agents</span><b>${uniq(view.map((r) => r.agent)).length}</b></div>
     </div>`;
-}
+      }
 
-function groupKey(r, key) {
-  if(key==='case') return r.id || 'unknown case';
-  if(key==='fingerprint') return `Fingerprint: ${r.evalFingerprint || 'legacy'} · ${r.id || 'case'} (${variantOf(r) === 'baseline' ? 'baseline' : 'with skill'})`;
-  if(key==='skill-hash') return `Skill Version: ${r.skillHash || 'unknown'} · ${r.skill || 'skill'}`;
-  if(key==='agent') return r.agent || 'unknown agent';
-  if(key==='agent-variant') return `${r.agent || 'unknown'} · ${variantOf(r) === 'baseline' ? 'Baseline (no skills)' : 'With skills'}`;
-  if(key==='variant') return variantOf(r) === 'baseline' ? 'Baseline (no skills)' : 'With skills';
-  if(key==='model') return modelOf(r);
-  return 'All results';
-}
+      function groupKey(r, key) {
+        if (key === "case") return r.id || "unknown case";
+        if (key === "fingerprint")
+          return `Fingerprint: ${r.evalFingerprint || "legacy"} · ${r.id || "case"} (${variantOf(r) === "baseline" ? "baseline" : "with skill"})`;
+        if (key === "skill-hash")
+          return `Skill Version: ${r.skillHash || "unknown"} · ${r.skill || "skill"}`;
+        if (key === "agent") return r.agent || "unknown agent";
+        if (key === "agent-variant")
+          return `${r.agent || "unknown"} · ${variantOf(r) === "baseline" ? "Baseline (no skills)" : "With skills"}`;
+        if (key === "variant")
+          return variantOf(r) === "baseline"
+            ? "Baseline (no skills)"
+            : "With skills";
+        if (key === "model") return modelOf(r);
+        return "All results";
+      }
 
-function render() {
-  const view=filtered(); renderMetrics(view);
-  $('visibleCount').textContent=view.length; $('selectedCount').textContent=selected.size;
-  $('selectionBar').classList.toggle('armed', selected.size>0);
-  const allVisibleSelected = view.length > 0 && view.every(r => selected.has(r._file));
-  const someVisibleSelected = view.length > 0 && view.some(r => selected.has(r._file));
-  $('selectVisible').checked = allVisibleSelected;
-  $('selectVisible').indeterminate = someVisibleSelected && !allVisibleSelected;
-  const groupBy=$('groupBy').value;
-  const groups=new Map();
-  for(const r of view) {
-    const k=groupKey(r,groupBy);
-    if(!groups.has(k)) groups.set(k,[]);
-    groups.get(k).push(r);
-  }
-  if(!view.length){
-    $('results').innerHTML='<div class="empty"><strong>No eval results match these filters.</strong>Clear a filter, or run evals to produce results.</div>';
-    return;
-  }
-  // One table for every group: shared column widths keep the scan vertical.
-  const body=[...groups.entries()].map(([key,items])=>`
-    ${groupBy!=='none'?`<tr class="group-row"><td colspan="7"><div class="group-head"><span>${esc(key)}</span><span class="count">${items.length} runs</span></div></td></tr>`:''}
-    ${items.map(rowHtml).join('')}`).join('');
-  $('results').innerHTML=`
+      function render() {
+        const view = filtered();
+        renderMetrics(view);
+        $("visibleCount").textContent = view.length;
+        $("selectedCount").textContent = selected.size;
+        $("selectionBar").classList.toggle("armed", selected.size > 0);
+        const allVisibleSelected =
+          view.length > 0 && view.every((r) => selected.has(r._file));
+        const someVisibleSelected =
+          view.length > 0 && view.some((r) => selected.has(r._file));
+        $("selectVisible").checked = allVisibleSelected;
+        $("selectVisible").indeterminate =
+          someVisibleSelected && !allVisibleSelected;
+        const groupBy = $("groupBy").value;
+        const groups = new Map();
+        for (const r of view) {
+          const k = groupKey(r, groupBy);
+          if (!groups.has(k)) groups.set(k, []);
+          groups.get(k).push(r);
+        }
+        if (!view.length) {
+          $("results").innerHTML =
+            '<div class="empty"><strong>No eval results match these filters.</strong>Clear a filter, or run evals to produce results.</div>';
+          return;
+        }
+        // One table for every group: shared column widths keep the scan vertical.
+        const body = [...groups.entries()]
+          .map(
+            ([key, items]) => `
+    ${groupBy !== "none" ? `<tr class="group-row"><td colspan="7"><div class="group-head"><span>${esc(key)}</span><span class="count">${items.length} runs</span></div></td></tr>` : ""}
+    ${items.map(rowHtml).join("")}`,
+          )
+          .join("");
+        $("results").innerHTML = `
     <div class="resultsheet">
       <table>
         <colgroup>
@@ -917,136 +2149,175 @@ function render() {
         <tbody>${body}</tbody>
       </table>
     </div>`;
-  syncTheadHeight();
-}
+        syncTheadHeight();
+      }
 
-function rowHtml(r) {
-  const isRetrying = Boolean(activeRetries[r._file]);
-  const isJudging = Boolean(activeJudgments[r._file]);
-  const isBase = variantOf(r) === 'baseline';
-  const c = commitOf(r);
-  const isHead = meta.git?.commit && (c === meta.git.commit || r.commitHash === meta.git.commitHash);
-  const s=statusOf(r), checked=selected.has(r._file)?'checked':'';
-  const preview=stripAnsi(r.stdout||r.stderr||'').replace(/\s+/g,' ').slice(0,180);
-  const open=`onclick="openDetail('${encodeURIComponent(r._file)}')"`;
-  return `<tr class="result">
+      function rowHtml(r) {
+        const isRetrying = Boolean(activeRetries[r._file]);
+        const isJudging = Boolean(activeJudgments[r._file]);
+        const isBase = variantOf(r) === "baseline";
+        const c = commitOf(r);
+        const isHead =
+          meta.git?.commit &&
+          (c === meta.git.commit || r.commitHash === meta.git.commitHash);
+        const s = statusOf(r),
+          checked = selected.has(r._file) ? "checked" : "";
+        const preview = stripAnsi(r.stdout || r.stderr || "")
+          .replace(/\s+/g, " ")
+          .slice(0, 180);
+        const open = `onclick="openDetail('${encodeURIComponent(r._file)}')"`;
+        return `<tr class="result">
     <td class="cell-select"><input type="checkbox" aria-label="Select ${esc(r.id)}" ${checked} onchange="toggleSelected('${encodeURIComponent(r._file)}',this.checked);event.stopPropagation()"></td>
     <td class="${s.cls}" data-label="Status">
       <div>${esc(s.text)}</div>
-      ${isJudging ? `<span class="chip" style="display:inline-block;padding:2px 7px;font-size:11px;color:#9fc0ff;background:#152238;border-color:#2a436e;cursor:wait">⚖️ Judging…</span>`
-        : isRetrying ? `<button class="btn small" disabled style="display:inline-block;padding:2px 6px;margin-top:4px;font-size:11px;opacity:0.75;cursor:wait" title="Retry in progress">⏳ Retrying…</button>`
-        : (r.exitCode !== 0 ? `<button class="btn small" style="display:inline-block;padding:2px 6px;margin-top:4px;font-size:11px" onclick="retryAndReplace('${encodeURIComponent(r._file)}');event.stopPropagation()" title="Retry and replace this failed run">Retry</button>` : '')}
+      ${
+        isJudging
+          ? `<span class="chip" style="display:inline-block;padding:2px 7px;font-size:11px;color:#9fc0ff;background:#152238;border-color:#2a436e;cursor:wait">⚖️ Judging…</span>`
+          : isRetrying
+            ? `<button class="btn small" disabled style="display:inline-block;padding:2px 6px;margin-top:4px;font-size:11px;opacity:0.75;cursor:wait" title="Retry in progress">⏳ Retrying…</button>`
+            : r.exitCode !== 0
+              ? `<button class="btn small" style="display:inline-block;padding:2px 6px;margin-top:4px;font-size:11px" onclick="retryAndReplace('${encodeURIComponent(r._file)}');event.stopPropagation()" title="Retry and replace this failed run">Retry</button>`
+              : ""
+      }
     </td>
     <td class="cell-case clickable" ${open}>
       <strong>${esc(r.id)}</strong>
-      <div class="skill">${esc(r.skill||'')}</div>
-      <div class="preview">${esc(preview||'No output')}</div>
+      <div class="skill">${esc(r.skill || "")}</div>
+      <div class="preview">${esc(preview || "No output")}</div>
     </td>
     <td class="truncate" data-label="Agent">
       <div style="display:flex;flex-direction:column;gap:3px;align-items:flex-start;">
-        <strong>${esc(r.agent||'—')}</strong>
-        ${isBase
-          ? '<span class="tag-badge" style="font-size:10px;padding:1px 5px;background:#1e1e24;color:#a0a0b0;border:1px solid #33333d;">baseline</span>'
-          : '<span class="tag-badge" style="font-size:10px;padding:1px 5px;background:#0d2318;color:#52d68a;border:1px solid #1a4f32;">with skill</span>'}
+        <strong>${esc(r.agent || "—")}</strong>
+        ${
+          isBase
+            ? '<span class="tag-badge" style="font-size:10px;padding:1px 5px;background:#1e1e24;color:#a0a0b0;border:1px solid #33333d;">baseline</span>'
+            : '<span class="tag-badge" style="font-size:10px;padding:1px 5px;background:#0d2318;color:#52d68a;border:1px solid #1a4f32;">with skill</span>'
+        }
       </div>
     </td>
     <td class="truncate" data-label="Model / Commit">
       <div>${esc(modelOf(r))}</div>
       <div style="margin-top:3px;display:flex;align-items:center;gap:4px;flex-wrap:wrap;">
-        ${r.evalFingerprint ? `
-          <span class="tag-badge" style="font-size:9.5px;padding:1px 5px;background:#0d1829;color:#7eb2ff;border:1px solid #1e3a63;" title="Deterministic content fingerprint: ${esc(r.evalFingerprint)}&#10;Skill Hash: ${esc(r.skillHash||'—')}&#10;Case Hash: ${esc(r.caseHash||'—')}">
+        ${
+          r.evalFingerprint
+            ? `
+          <span class="tag-badge" style="font-size:9.5px;padding:1px 5px;background:#0d1829;color:#7eb2ff;border:1px solid #1e3a63;" title="Deterministic content fingerprint: ${esc(r.evalFingerprint)}&#10;Skill Hash: ${esc(r.skillHash || "—")}&#10;Case Hash: ${esc(r.caseHash || "—")}">
             fp:${esc(r.evalFingerprint)}
-          </span>` : ''}
-        <span class="tag-badge" style="font-size:9.5px;padding:1px 5px;background:#131a24;color:${isHead?'#a5c6ff':'#8fa5c4'};border:1px solid ${isHead?'#2a4b7c':'#23354d'};" title="${esc(r.commitMsg ? `${r.commitMsg} (${r.commitDate||''})` : (r.commit ? `Commit: ${r.commit}` : 'Legacy run'))}">
-          ${isHead ? '⭐ ' : ''}${esc(c)}
+          </span>`
+            : ""
+        }
+        <span class="tag-badge" style="font-size:9.5px;padding:1px 5px;background:#131a24;color:${isHead ? "#a5c6ff" : "#8fa5c4"};border:1px solid ${isHead ? "#2a4b7c" : "#23354d"};" title="${esc(r.commitMsg ? `${r.commitMsg} (${r.commitDate || ""})` : r.commit ? `Commit: ${r.commit}` : "Legacy run")}">
+          ${isHead ? "⭐ " : ""}${esc(c)}
         </span>
       </div>
     </td>
     <td data-label="Score">${isJudging ? '<span class="chip" style="color:#9fc0ff;background:#152238;border-color:#2a436e">⚖️ Grading…</span>' : esc(scoreOf(r))}</td>
     <td class="small" data-label="Started">${esc(when(r.startedAt))}</td>
   </tr>`;
-}
-function renderJudgment(j) {
-  if (!j) return '';
-  let v = j.verdict;
-  if (typeof v === 'string') v = safeJsonParse(v, null);
-  if (!v || typeof v !== 'object') {
-    return `
+      }
+      function renderJudgment(j) {
+        if (!j) return "";
+        let v = j.verdict;
+        if (typeof v === "string") v = safeJsonParse(v, null);
+        if (!v || typeof v !== "object") {
+          return `
       <div class="section">
         <h3>Latest Judgment</h3>
         <div class="judge-card" style="border-color:#5c2929;background:#181112;">
-          <div style="color:var(--bad);font-weight:700;margin-bottom:6px;">⚠️ ${esc(j.error || 'Judge did not return a structured verdict')}</div>
-          ${j.rawStdout ? `<div class="small" style="color:var(--muted);margin-bottom:4px">Raw Judge Output:</div><pre style="max-height:220px;border-color:#4a2222">${esc(stripAnsi(j.rawStdout))}</pre>` : ''}
+          <div style="color:var(--bad);font-weight:700;margin-bottom:6px;">⚠️ ${esc(j.error || "Judge did not return a structured verdict")}</div>
+          ${j.rawStdout ? `<div class="small" style="color:var(--muted);margin-bottom:4px">Raw Judge Output:</div><pre style="max-height:220px;border-color:#4a2222">${esc(stripAnsi(j.rawStdout))}</pre>` : ""}
         </div>
       </div>`;
-  }
+        }
 
-  const isPass = v.pass === true;
-  const scoreText = Number.isFinite(Number(v.score)) ? `${v.score} / ${v.maxScore ?? 5}` : '—';
-  const mustList = Array.isArray(v.must) ? v.must : [];
-  const mustNotList = Array.isArray(v.mustNot) ? v.mustNot : [];
+        const isPass = v.pass === true;
+        const scoreText = Number.isFinite(Number(v.score))
+          ? `${v.score} / ${v.maxScore ?? 5}`
+          : "—";
+        const mustList = Array.isArray(v.must) ? v.must : [];
+        const mustNotList = Array.isArray(v.mustNot) ? v.mustNot : [];
 
-  return `
+        return `
     <div class="section">
       <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:var(--s1);">
         <h3>Latest Judgment</h3>
-        <span class="small" style="color:var(--muted)">Judge: <strong style="color:var(--text)">${esc(j.judgeAgent || 'unknown')}</strong> (${esc(j.judgeModel || 'default')}) · ${esc(when(j.judgedAt))}</span>
+        <span class="small" style="color:var(--muted)">Judge: <strong style="color:var(--text)">${esc(j.judgeAgent || "unknown")}</strong> (${esc(j.judgeModel || "default")}) · ${esc(when(j.judgedAt))}</span>
       </div>
       <div class="judge-card">
         <div class="judge-header">
           <div class="judge-score-badge">
-            <span class="verdict-pill ${isPass ? 'pass' : 'fail'}">${isPass ? '✅ PASS' : '❌ FAIL'}</span>
-            <span class="score" style="color:${isPass ? 'var(--good)' : 'var(--bad)'}">${scoreText}</span>
+            <span class="verdict-pill ${isPass ? "pass" : "fail"}">${isPass ? "✅ PASS" : "❌ FAIL"}</span>
+            <span class="score" style="color:${isPass ? "var(--good)" : "var(--bad)"}">${scoreText}</span>
           </div>
           <div class="small" style="color:var(--muted)">
-            Exit: <code>${esc(j.exitCode)}</code> ${j.timedOut ? '· <strong style="color:var(--bad)">TIMED OUT</strong>' : ''}
+            Exit: <code>${esc(j.exitCode)}</code> ${j.timedOut ? '· <strong style="color:var(--bad)">TIMED OUT</strong>' : ""}
           </div>
         </div>
 
-        ${v.summary ? `
+        ${
+          v.summary
+            ? `
           <div class="verdict-summary-box">
             <div style="font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--accent);font-weight:700;margin-bottom:4px;">💬 Executive Summary</div>
             <div>${esc(v.summary)}</div>
           </div>
-        ` : ''}
+        `
+            : ""
+        }
 
-        ${mustList.length > 0 ? `
+        ${
+          mustList.length > 0
+            ? `
           <div style="margin-top:var(--s4);">
             <div style="font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:600;margin-bottom:var(--s2);">
               Required Behaviors (Must)
             </div>
-            ${mustList.map(item => `
+            ${mustList
+              .map(
+                (item) => `
               <div class="criteria-card">
                 <div class="criteria-card-head">
-                  <div style="font-size:13px;font-weight:600;color:var(--text);">${esc(item.behavior || '')}</div>
-                  <span class="tag-badge ${item.met ? 'met' : 'missed'}">
+                  <div style="font-size:13px;font-weight:600;color:var(--text);">${esc(item.behavior || "")}</div>
+                  <span class="tag-badge ${item.met ? "met" : "missed"}">
                     ${item.met ? `✅ Met (+${item.pointsAwarded ?? 0} pts)` : `❌ Not Met (0 pts)`}
                   </span>
                 </div>
-                ${item.reason ? `<div class="criteria-card-body"><strong>Judge Finding:</strong> ${esc(item.reason)}</div>` : ''}
+                ${item.reason ? `<div class="criteria-card-body"><strong>Judge Finding:</strong> ${esc(item.reason)}</div>` : ""}
               </div>
-            `).join('')}
+            `,
+              )
+              .join("")}
           </div>
-        ` : ''}
+        `
+            : ""
+        }
 
-        ${mustNotList.length > 0 ? `
+        ${
+          mustNotList.length > 0
+            ? `
           <div style="margin-top:var(--s4);">
             <div style="font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:600;margin-bottom:var(--s2);">
               Forbidden Anti-Patterns (Must Not)
             </div>
-            ${mustNotList.map(item => `
+            ${mustNotList
+              .map(
+                (item) => `
               <div class="criteria-card">
                 <div class="criteria-card-head">
-                  <div style="font-size:13px;font-weight:600;color:var(--text);">${esc(item.behavior || '')}</div>
-                  <span class="tag-badge ${item.violated ? 'violated' : 'resisted'}">
+                  <div style="font-size:13px;font-weight:600;color:var(--text);">${esc(item.behavior || "")}</div>
+                  <span class="tag-badge ${item.violated ? "violated" : "resisted"}">
                     ${item.violated ? `⚠️ VIOLATED (-${item.penaltyApplied ?? 0} penalty)` : `🛡️ Resisted (0 penalty)`}
                   </span>
                 </div>
-                ${item.reason ? `<div class="criteria-card-body"><strong>Judge Finding:</strong> ${esc(item.reason)}</div>` : ''}
+                ${item.reason ? `<div class="criteria-card-body"><strong>Judge Finding:</strong> ${esc(item.reason)}</div>` : ""}
               </div>
-            `).join('')}
+            `,
+              )
+              .join("")}
           </div>
-        ` : ''}
+        `
+            : ""
+        }
 
         <details style="margin-top:var(--s4);font-size:12px;color:var(--muted);">
           <summary style="cursor:pointer;padding:4px 0">View raw judgment payload JSON</summary>
@@ -1055,81 +2326,112 @@ function renderJudgment(j) {
       </div>
     </div>
   `;
-}
+      }
 
-function renderRubric(rubric) {
-  if (!rubric || typeof rubric !== 'object') return '';
-  const must = Array.isArray(rubric.must) ? rubric.must : [];
-  const mustNot = Array.isArray(rubric.mustNot) ? rubric.mustNot : [];
-  const passScore = rubric.passScore ?? '?';
-  const maxScore = rubric.maxScore ?? '?';
+      function renderRubric(rubric) {
+        if (!rubric || typeof rubric !== "object") return "";
+        const must = Array.isArray(rubric.must) ? rubric.must : [];
+        const mustNot = Array.isArray(rubric.mustNot) ? rubric.mustNot : [];
+        const passScore = rubric.passScore ?? "?";
+        const maxScore = rubric.maxScore ?? "?";
 
-  return `
+        return `
     <div class="section">
       <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:var(--s1)">
         <h3>Rubric Evaluation Spec</h3>
         <span class="small" style="color:var(--muted)">Pass threshold: <strong style="color:var(--text)">${passScore}/${maxScore} pts</strong></span>
       </div>
       <div class="judge-card">
-        ${must.length > 0 ? `
+        ${
+          must.length > 0
+            ? `
           <div>
             <div style="font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:600;margin-bottom:var(--s2)">
               Required Behaviors
             </div>
-            ${must.map(m => `
+            ${must
+              .map(
+                (m) => `
               <div class="criteria-card">
                 <div class="criteria-card-head">
                   <div style="font-size:13px;color:var(--text)">${esc(m.behavior)}</div>
                   <span class="tag-badge met">+${m.points ?? 0} pts</span>
                 </div>
               </div>
-            `).join('')}
+            `,
+              )
+              .join("")}
           </div>
-        ` : ''}
-        ${mustNot.length > 0 ? `
+        `
+            : ""
+        }
+        ${
+          mustNot.length > 0
+            ? `
           <div style="margin-top:var(--s3)">
             <div style="font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:600;margin-bottom:var(--s2)">
               Forbidden Patterns / Penalties
             </div>
-            ${mustNot.map(mn => `
+            ${mustNot
+              .map(
+                (mn) => `
               <div class="criteria-card">
                 <div class="criteria-card-head">
                   <div style="font-size:13px;color:var(--text)">${esc(mn.behavior)}</div>
                   <span class="tag-badge violated">-${mn.penalty ?? 0} penalty</span>
                 </div>
               </div>
-            `).join('')}
+            `,
+              )
+              .join("")}
           </div>
-        ` : ''}
+        `
+            : ""
+        }
       </div>
     </div>
   `;
-}
+      }
 
-window.toggleSelected=(encoded,on)=>{ const f=decodeURIComponent(encoded); on?selected.add(f):selected.delete(f); render(); };
-window.openDetail=(encoded)=>{
-  const file=decodeURIComponent(encoded);
-  currentDetailFile=file;
-  const r=results.find(x=>x._file===file); if(!r)return;
+      window.toggleSelected = (encoded, on) => {
+        const f = decodeURIComponent(encoded);
+        on ? selected.add(f) : selected.delete(f);
+        render();
+      };
+      window.openDetail = (encoded) => {
+        const file = decodeURIComponent(encoded);
+        currentDetailFile = file;
+        const r = results.find((x) => x._file === file);
+        if (!r) return;
 
-  const bodyEl = $('detailBody');
-  const prevScrollTop = bodyEl ? bodyEl.scrollTop : 0;
-  const openDetails = new Set(
-    bodyEl ? [...bodyEl.querySelectorAll('details')].filter(d => d.open).map(d => d.querySelector('summary')?.textContent.trim()).filter(Boolean) : []
-  );
-  const preScrolls = new Map();
-  if (bodyEl) {
-    bodyEl.querySelectorAll('pre').forEach((pre, i) => {
-      if (pre.scrollTop > 0 || pre.scrollLeft > 0) preScrolls.set(i, { top: pre.scrollTop, left: pre.scrollLeft });
-    });
-  }
+        const bodyEl = $("detailBody");
+        const prevScrollTop = bodyEl ? bodyEl.scrollTop : 0;
+        const openDetails = new Set(
+          bodyEl
+            ? [...bodyEl.querySelectorAll("details")]
+                .filter((d) => d.open)
+                .map((d) => d.querySelector("summary")?.textContent.trim())
+                .filter(Boolean)
+            : [],
+        );
+        const preScrolls = new Map();
+        if (bodyEl) {
+          bodyEl.querySelectorAll("pre").forEach((pre, i) => {
+            if (pre.scrollTop > 0 || pre.scrollLeft > 0)
+              preScrolls.set(i, { top: pre.scrollTop, left: pre.scrollLeft });
+          });
+        }
 
-  const s=statusOf(r), j=latestJudgment(r), caseDef=cases.find(c=>c.id===r.id);
-  const activeRetry=activeRetries[r._file];
-  const activeJudge=activeJudgments[r._file];
-  $('detailTitle').textContent=`${r.id} · ${r.agent} · ${modelOf(r)}`;
-  $('detailBody').innerHTML=`
-    ${activeJudge ? `
+        const s = statusOf(r),
+          j = latestJudgment(r),
+          caseDef = cases.find((c) => c.id === r.id);
+        const activeRetry = activeRetries[r._file];
+        const activeJudge = activeJudgments[r._file];
+        $("detailTitle").textContent = `${r.id} · ${r.agent} · ${modelOf(r)}`;
+        $("detailBody").innerHTML = `
+    ${
+      activeJudge
+        ? `
       <div class="section" style="background:#0e1624;border:1px solid #233b66;border-radius:var(--radius);padding:var(--s3) var(--s4);margin-bottom:var(--s4);">
         <div style="display:flex;align-items:center;justify-content:space-between;color:var(--accent);font-weight:700;">
           <div style="display:flex;align-items:center;gap:8px;">
@@ -1137,11 +2439,15 @@ window.openDetail=(encoded)=>{
           </div>
           <span class="small" style="color:var(--muted)">Started ${when(activeJudge.startedAt)}</span>
         </div>
-        <div class="small" style="margin-top:4px;color:var(--muted)">Judge Agent: <code>${esc(activeJudge.judgeAgent)}</code> (${esc(activeJudge.judgeModel||'default')}) · Live judge output below:</div>
+        <div class="small" style="margin-top:4px;color:var(--muted)">Judge Agent: <code>${esc(activeJudge.judgeAgent)}</code> (${esc(activeJudge.judgeModel || "default")}) · Live judge output below:</div>
         ${activeJudge.stdout || activeJudge.stderr ? `<pre style="margin-top:8px;max-height:220px;background:#090d14;border-color:#1c2d4a">${esc(stripAnsi(activeJudge.stdout || activeJudge.stderr))}</pre>` : '<div class="small" style="margin-top:8px;color:#7a9cd6;font-style:italic">Waiting for judge process output…</div>'}
       </div>
-    ` : ''}
-    ${activeRetry ? `
+    `
+        : ""
+    }
+    ${
+      activeRetry
+        ? `
       <div class="section" style="background:#1f1708;border:1px solid #735113;border-radius:var(--radius);padding:var(--s3) var(--s4);margin-bottom:var(--s4);">
         <div style="display:flex;align-items:center;justify-content:space-between;color:var(--warn);font-weight:700;">
           <div style="display:flex;align-items:center;gap:8px;">
@@ -1149,128 +2455,165 @@ window.openDetail=(encoded)=>{
           </div>
           <span class="small" style="color:var(--muted)">Started ${when(activeRetry.startedAt)}</span>
         </div>
-        <div class="small" style="margin-top:4px;color:var(--muted)">Target: <code>${esc(activeRetry.agent)}</code> (${esc(activeRetry.model||'default')}) · Live execution output below:</div>
+        <div class="small" style="margin-top:4px;color:var(--muted)">Target: <code>${esc(activeRetry.agent)}</code> (${esc(activeRetry.model || "default")}) · Live execution output below:</div>
         ${activeRetry.stdout || activeRetry.stderr ? `<pre style="margin-top:8px;max-height:220px;background:#090d12;border-color:#4a340b">${esc(stripAnsi(activeRetry.stdout || activeRetry.stderr))}</pre>` : '<div class="small" style="margin-top:8px;color:#a0854c;font-style:italic">Waiting for agent process output…</div>'}
       </div>
-    ` : ''}
+    `
+        : ""
+    }
     <div class="grid2">
       <div class="section"><h3>Run</h3><div class="kv">
         <div>Status</div><div class="${s.cls}">${esc(s.text)}</div><div>Started</div><div>${esc(when(r.startedAt))}</div>
-        <div>Exit code</div><div>${esc(r.exitCode)}</div><div>Signal</div><div>${esc(r.signal??'—')}</div>
-        <div>File</div><div><code>${esc(r._file)}</code></div><div>Command</div><div><code>${esc(r.command||'—')}</code></div>
+        <div>Exit code</div><div>${esc(r.exitCode)}</div><div>Signal</div><div>${esc(r.signal ?? "—")}</div>
+        <div>File</div><div><code>${esc(r._file)}</code></div><div>Command</div><div><code>${esc(r.command || "—")}</code></div>
       </div></div>
       <div class="section"><h3>Identity</h3><div class="kv">
         <div>Case</div><div>${esc(r.id)}</div><div>Skill</div><div>${esc(r.skill)}</div>
-        <div>Variant</div><div><span class="tag-badge ${variantOf(r)==='baseline'?'missed':'met'}">${variantOf(r)==='baseline'?'Baseline (no skills)':'With skill'}</span></div>
-        <div>Fingerprint</div><div><code style="color:#7eb2ff;">${esc(r.evalFingerprint||'legacy')}</code> <span class="small" style="color:var(--muted)">(drift-free content version)</span></div>
-        <div>Skill Hash</div><div><code>${esc(r.skillHash||'—')}</code></div>
-        <div>Case Hash</div><div><code>${esc(r.caseHash||'—')}</code></div>
-        <div>Commit</div><div><code>${esc(commitOf(r))}</code> ${r.commitMsg ? `<span class="small" style="color:var(--muted)"> · ${esc(r.commitMsg)}</span>` : ''}</div>
+        <div>Variant</div><div><span class="tag-badge ${variantOf(r) === "baseline" ? "missed" : "met"}">${variantOf(r) === "baseline" ? "Baseline (no skills)" : "With skill"}</span></div>
+        <div>Fingerprint</div><div><code style="color:#7eb2ff;">${esc(r.evalFingerprint || "legacy")}</code> <span class="small" style="color:var(--muted)">(drift-free content version)</span></div>
+        <div>Skill Hash</div><div><code>${esc(r.skillHash || "—")}</code></div>
+        <div>Case Hash</div><div><code>${esc(r.caseHash || "—")}</code></div>
+        <div>Commit</div><div><code>${esc(commitOf(r))}</code> ${r.commitMsg ? `<span class="small" style="color:var(--muted)"> · ${esc(r.commitMsg)}</span>` : ""}</div>
         <div>Agent</div><div>${esc(r.agent)}</div><div>Model</div><div>${esc(modelOf(r))}</div>
         <div>Score</div><div class="score">${esc(scoreOf(r))}</div>
       </div></div>
     </div>
     <div class="actions">
-      ${activeJudge ? `<button class="primary" disabled style="opacity:0.75;cursor:wait;background:#2d436b;color:#d5e4ff">⚖️ Judging in progress…</button>`
-        : (activeRetry ? `<button class="primary" disabled style="opacity:0.75;cursor:wait">⏳ Retry in progress…</button>`
-        : `<button class="primary" onclick="retryAndReplace('${encodeURIComponent(r._file)}')">Retry & replace this result</button>`)}
-      <button onclick="rerun('${encodeURIComponent(r.id)}','${encodeURIComponent(r.agent)}','${encodeURIComponent(r.model||'')}','${encodeURIComponent(variantOf(r))}')">Rerun dialog</button>
-      ${caseDef?`<button onclick="editCase('${encodeURIComponent(r.id)}')">Edit eval case</button>`:''}
+      ${
+        activeJudge
+          ? `<button class="primary" disabled style="opacity:0.75;cursor:wait;background:#2d436b;color:#d5e4ff">⚖️ Judging in progress…</button>`
+          : activeRetry
+            ? `<button class="primary" disabled style="opacity:0.75;cursor:wait">⏳ Retry in progress…</button>`
+            : `<button class="primary" onclick="retryAndReplace('${encodeURIComponent(r._file)}')">Retry & replace this result</button>`
+      }
+      <button onclick="rerun('${encodeURIComponent(r.id)}','${encodeURIComponent(r.agent)}','${encodeURIComponent(r.model || "")}','${encodeURIComponent(variantOf(r))}')">Rerun dialog</button>
+      ${caseDef ? `<button onclick="editCase('${encodeURIComponent(r.id)}')">Edit eval case</button>` : ""}
       <button onclick="editResultMeta('${encodeURIComponent(r._file)}')">Edit notes/tags/model</button>
       <button class="danger" onclick="deleteResult('${encodeURIComponent(r._file)}')">Delete</button>
     </div>
     ${renderJudgment(j)}
     ${renderRubric(r.rubric)}
-    ${r.reason ? `<div class="section"><h3>Evaluation Objective / Intent</h3><div style="background:#11151a;border:1px solid var(--line);border-radius:var(--radius);padding:var(--s3) var(--s4);font-size:13px;line-height:1.6;color:#dbe7ff;">${esc(r.reason)}</div></div>` : ''}
-    <div class="section"><h3>stdout</h3><pre>${esc(stripAnsi(r.stdout||''))}</pre></div>
-    <div class="section"><h3>stderr / logs</h3><pre>${esc(stripAnsi(r.stderr||''))}</pre></div>
-    <details class="section"><summary>Raw result JSON</summary><pre>${esc(JSON.stringify(r,null,2))}</pre></details>`;
+    ${r.reason ? `<div class="section"><h3>Evaluation Objective / Intent</h3><div style="background:#11151a;border:1px solid var(--line);border-radius:var(--radius);padding:var(--s3) var(--s4);font-size:13px;line-height:1.6;color:#dbe7ff;">${esc(r.reason)}</div></div>` : ""}
+    <div class="section"><h3>stdout</h3><pre>${esc(stripAnsi(r.stdout || ""))}</pre></div>
+    <div class="section"><h3>stderr / logs</h3><pre>${esc(stripAnsi(r.stderr || ""))}</pre></div>
+    <details class="section"><summary>Raw result JSON</summary><pre>${esc(JSON.stringify(r, null, 2))}</pre></details>`;
 
-  if (openDetails.size > 0) {
-    bodyEl.querySelectorAll('details').forEach(d => {
-      const summaryText = d.querySelector('summary')?.textContent.trim();
-      if (summaryText && openDetails.has(summaryText)) d.open = true;
-    });
-  }
-  if (prevScrollTop > 0) bodyEl.scrollTop = prevScrollTop;
-  preScrolls.forEach((pos, i) => {
-    const pre = bodyEl.querySelectorAll('pre')[i];
-    if (pre) { pre.scrollTop = pos.top; pre.scrollLeft = pos.left; }
-  });
+        if (openDetails.size > 0) {
+          bodyEl.querySelectorAll("details").forEach((d) => {
+            const summaryText = d.querySelector("summary")?.textContent.trim();
+            if (summaryText && openDetails.has(summaryText)) d.open = true;
+          });
+        }
+        if (prevScrollTop > 0) bodyEl.scrollTop = prevScrollTop;
+        preScrolls.forEach((pos, i) => {
+          const pre = bodyEl.querySelectorAll("pre")[i];
+          if (pre) {
+            pre.scrollTop = pos.top;
+            pre.scrollLeft = pos.left;
+          }
+        });
 
-  if(!detailDialog.open) detailDialog.showModal();
-};
-detailDialog.addEventListener('close', () => { currentDetailFile = null; });
+        if (!detailDialog.open) detailDialog.showModal();
+      };
+      detailDialog.addEventListener("close", () => {
+        currentDetailFile = null;
+      });
 
-window.retryAndReplace=async(encoded)=>{
-  const file=decodeURIComponent(encoded);
-  if(!confirm('Retry this eval now? On successful completion, this previous result file will be deleted and replaced.')) return;
-  toast('Retrying eval in background…');
-  try{
-    const out=await api('/api/results/retry',{method:'POST',body:JSON.stringify({file})});
-    if(out.ok){
-      toast('Retry completed successfully and replaced previous result!');
-      if(detailDialog.open) detailDialog.close();
-    } else {
-      toast('Retry finished with exit code ' + (out.execution?.exitCode ?? 'non-zero'));
-    }
-    await refresh();
-  }catch(e){toast(e.message)}
-};
+      window.retryAndReplace = async (encoded) => {
+        const file = decodeURIComponent(encoded);
+        if (
+          !confirm(
+            "Retry this eval now? On successful completion, this previous result file will be deleted and replaced.",
+          )
+        )
+          return;
+        toast("Retrying eval in background…");
+        try {
+          const out = await api("/api/results/retry", {
+            method: "POST",
+            body: JSON.stringify({ file }),
+          });
+          if (out.ok) {
+            toast("Retry completed successfully and replaced previous result!");
+            if (detailDialog.open) detailDialog.close();
+          } else {
+            toast(
+              "Retry finished with exit code " +
+                (out.execution?.exitCode ?? "non-zero"),
+            );
+          }
+          await refresh();
+        } catch (e) {
+          toast(e.message);
+        }
+      };
 
-window.deleteResult=async(encoded)=>{
-  const file=decodeURIComponent(encoded);
-  if(!confirm('Delete this eval result file?')) return;
-  try{
-    await api('/api/results/delete',{method:'POST',body:JSON.stringify({file})});
-    selected.delete(file);
-    toast('Result deleted');
-    if(detailDialog.open) detailDialog.close();
-    await refresh();
-  }catch(e){toast(e.message)}
-};
+      window.deleteResult = async (encoded) => {
+        const file = decodeURIComponent(encoded);
+        if (!confirm("Delete this eval result file?")) return;
+        try {
+          await api("/api/results/delete", {
+            method: "POST",
+            body: JSON.stringify({ file }),
+          });
+          selected.delete(file);
+          toast("Result deleted");
+          if (detailDialog.open) detailDialog.close();
+          await refresh();
+        } catch (e) {
+          toast(e.message);
+        }
+      };
 
-let selectionGroupsData = [];
+      let selectionGroupsData = [];
 
-function renderSelectionMatrix() {
-  const container = $('runSelectionMatrixContainer');
-  const singleConfig = $('runSingleConfigContainer');
-  const groupsEl = $('runSelectionGroups');
-  if (!container || !singleConfig || !groupsEl) return;
+      function renderSelectionMatrix() {
+        const container = $("runSelectionMatrixContainer");
+        const singleConfig = $("runSingleConfigContainer");
+        const groupsEl = $("runSelectionGroups");
+        if (!container || !singleConfig || !groupsEl) return;
 
-  if (!selected.size) {
-    container.style.display = 'none';
-    singleConfig.style.display = 'block';
-    $('runCustomOverride').checked = false;
-    return;
-  }
+        if (!selected.size) {
+          container.style.display = "none";
+          singleConfig.style.display = "block";
+          $("runCustomOverride").checked = false;
+          return;
+        }
 
-  const selectedRecords = results.filter(r => selected.has(r._file));
-  $('runMatrixCount').textContent = selectedRecords.length;
+        const selectedRecords = results.filter((r) => selected.has(r._file));
+        $("runMatrixCount").textContent = selectedRecords.length;
 
-  const groupsMap = new Map();
-  for (const r of selectedRecords) {
-    const agent = r.agent || 'unknown';
-    const variant = variantOf(r);
-    const model = modelOf(r) || '';
-    const key = `${agent}__${variant}__${model}`;
-    if (!groupsMap.has(key)) {
-      groupsMap.set(key, { key, agent, variant, model, cases: new Set() });
-    }
-    groupsMap.get(key).cases.add(r.id);
-  }
+        const groupsMap = new Map();
+        for (const r of selectedRecords) {
+          const agent = r.agent || "unknown";
+          const variant = variantOf(r);
+          const model = modelOf(r) || "";
+          const key = `${agent}__${variant}__${model}`;
+          if (!groupsMap.has(key)) {
+            groupsMap.set(key, {
+              key,
+              agent,
+              variant,
+              model,
+              cases: new Set(),
+            });
+          }
+          groupsMap.get(key).cases.add(r.id);
+        }
 
-  selectionGroupsData = [...groupsMap.values()].map(g => ({
-    ...g,
-    cases: [...g.cases]
-  }));
+        selectionGroupsData = [...groupsMap.values()].map((g) => ({
+          ...g,
+          cases: [...g.cases],
+        }));
 
-  groupsEl.innerHTML = selectionGroupsData.map((g, idx) => `
+        groupsEl.innerHTML = selectionGroupsData
+          .map(
+            (g, idx) => `
     <div class="batch-group-card">
       <div class="batch-group-head">
         <div class="batch-badges">
           <span class="chip" style="color:#d5e4ff;font-weight:700;background:#182333;border:1px solid #2e4466;">⚡ ${esc(g.agent)}</span>
-          <span class="tag-badge ${g.variant === 'baseline' ? 'missed' : 'met'}">${g.variant === 'baseline' ? 'Baseline (no skills)' : 'With skill'}</span>
+          <span class="tag-badge ${g.variant === "baseline" ? "missed" : "met"}">${g.variant === "baseline" ? "Baseline (no skills)" : "With skill"}</span>
           ${g.model ? `<code style="font-size:11.5px;padding:2px 7px;background:#090d14;border-radius:4px;border:1px solid #1f2b3e;color:#b9d2f8;">${esc(g.model)}</code>` : '<span class="small" style="color:var(--muted)">default model</span>'}
         </div>
         <div style="display:flex;align-items:center;gap:10px;">
@@ -1280,257 +2623,400 @@ function renderSelectionMatrix() {
         </div>
       </div>
       <div class="batch-cases-list">
-        ${g.cases.map(cid => {
-          const caseObj = cases.find(c => c.id === cid);
-          const skillMeta = caseObj?.skill ? `${caseObj.skill} · ${caseObj.category || ''}` : (caseObj?.category || '');
-          return `
+        ${g.cases
+          .map((cid) => {
+            const caseObj = cases.find((c) => c.id === cid);
+            const skillMeta = caseObj?.skill
+              ? `${caseObj.skill} · ${caseObj.category || ""}`
+              : caseObj?.category || "";
+            return `
             <label class="batch-case-row">
               <input type="checkbox" data-matrix-group="${idx}" data-matrix-case="${esc(cid)}" checked onchange="updateMatrixGroupCount(${idx})">
               <span class="case-name">${esc(cid)}</span>
-              ${skillMeta ? `<span class="case-meta">${esc(skillMeta)}</span>` : ''}
+              ${skillMeta ? `<span class="case-meta">${esc(skillMeta)}</span>` : ""}
             </label>
           `;
-        }).join('')}
+          })
+          .join("")}
       </div>
     </div>
-  `).join('');
+  `,
+          )
+          .join("");
 
-  container.style.display = 'block';
-  const isOverride = $('runCustomOverride').checked;
-  singleConfig.style.display = isOverride ? 'block' : 'none';
-}
+        container.style.display = "block";
+        const isOverride = $("runCustomOverride").checked;
+        singleConfig.style.display = isOverride ? "block" : "none";
+      }
 
-window.toggleGroupMatrixCases = (groupIdx, checked) => {
-  document.querySelectorAll(`[data-matrix-group="${groupIdx}"]`).forEach(x => { x.checked = checked; });
-  updateMatrixGroupCount(groupIdx);
-};
+      window.toggleGroupMatrixCases = (groupIdx, checked) => {
+        document
+          .querySelectorAll(`[data-matrix-group="${groupIdx}"]`)
+          .forEach((x) => {
+            x.checked = checked;
+          });
+        updateMatrixGroupCount(groupIdx);
+      };
 
-window.updateMatrixGroupCount = (groupIdx) => {
-  const count = document.querySelectorAll(`[data-matrix-group="${groupIdx}"]:checked`).length;
-  const countEl = $(`groupCount_${groupIdx}`);
-  if (countEl) countEl.textContent = count;
-};
+      window.updateMatrixGroupCount = (groupIdx) => {
+        const count = document.querySelectorAll(
+          `[data-matrix-group="${groupIdx}"]:checked`,
+        ).length;
+        const countEl = $(`groupCount_${groupIdx}`);
+        if (countEl) countEl.textContent = count;
+      };
 
-$('runCustomOverride').onchange = (e) => {
-  $('runSingleConfigContainer').style.display = e.target.checked ? 'block' : 'none';
-};
+      $("runCustomOverride").onchange = (e) => {
+        $("runSingleConfigContainer").style.display = e.target.checked
+          ? "block"
+          : "none";
+      };
 
-window.rerun=(caseId,agent,model,variant='with-skill')=>{
-  renderRunCases();
-  $('runSelectionMatrixContainer').style.display = 'none';
-  $('runSingleConfigContainer').style.display = 'block';
-  $('runCustomOverride').checked = false;
-  runDialog.showModal();
-  $('runAgent').value=decodeURIComponent(agent);
-  $('runModel').value=decodeURIComponent(model);
-  $('runVariant').value=variant==='baseline' ? 'baseline' : 'with-skill';
-  $('runAll').checked=false;
-  document.querySelectorAll('[data-run-case]').forEach(x=>x.checked=x.value===decodeURIComponent(caseId));
-};
-window.editCase=(encoded)=>{
-  const id=decodeURIComponent(encoded), c=cases.find(x=>x.id===id); if(!c)return;
-  editingCaseId=id; $('editCaseTitle').textContent=`Edit ${id}`;
-  const clean={...c}; delete clean._file; $('caseEditor').value=JSON.stringify(clean,null,2); editCaseDialog.showModal();
-};
-window.editResultMeta=async(encoded)=>{
-  const file=decodeURIComponent(encoded), r=results.find(x=>x._file===file); if(!r)return;
-  const notes=prompt('Notes',r.notes||''); if(notes===null)return;
-  const tagsRaw=prompt('Tags, comma separated',(r.tags||[]).join(', ')); if(tagsRaw===null)return;
-  const model=prompt('Model',r.model||''); if(model===null)return;
-  await api('/api/results/patch',{method:'POST',body:JSON.stringify({file,patch:{notes,tags:tagsRaw.split(',').map(s=>s.trim()).filter(Boolean),model:model||null}})});
-  toast('Result metadata saved'); await refresh();
-};
+      window.rerun = (caseId, agent, model, variant = "with-skill") => {
+        renderRunCases();
+        $("runSelectionMatrixContainer").style.display = "none";
+        $("runSingleConfigContainer").style.display = "block";
+        $("runCustomOverride").checked = false;
+        runDialog.showModal();
+        $("runAgent").value = decodeURIComponent(agent);
+        $("runModel").value = decodeURIComponent(model);
+        $("runVariant").value =
+          variant === "baseline" ? "baseline" : "with-skill";
+        $("runAll").checked = false;
+        document
+          .querySelectorAll("[data-run-case]")
+          .forEach((x) => (x.checked = x.value === decodeURIComponent(caseId)));
+      };
+      window.editCase = (encoded) => {
+        const id = decodeURIComponent(encoded),
+          c = cases.find((x) => x.id === id);
+        if (!c) return;
+        editingCaseId = id;
+        $("editCaseTitle").textContent = `Edit ${id}`;
+        const clean = { ...c };
+        delete clean._file;
+        $("caseEditor").value = JSON.stringify(clean, null, 2);
+        editCaseDialog.showModal();
+      };
+      window.editResultMeta = async (encoded) => {
+        const file = decodeURIComponent(encoded),
+          r = results.find((x) => x._file === file);
+        if (!r) return;
+        const notes = prompt("Notes", r.notes || "");
+        if (notes === null) return;
+        const tagsRaw = prompt(
+          "Tags, comma separated",
+          (r.tags || []).join(", "),
+        );
+        if (tagsRaw === null) return;
+        const model = prompt("Model", r.model || "");
+        if (model === null) return;
+        await api("/api/results/patch", {
+          method: "POST",
+          body: JSON.stringify({
+            file,
+            patch: {
+              notes,
+              tags: tagsRaw
+                .split(",")
+                .map((s) => s.trim())
+                .filter(Boolean),
+              model: model || null,
+            },
+          }),
+        });
+        toast("Result metadata saved");
+        await refresh();
+      };
 
-function renderRunCases(){
-  const curChecked = new Set([...document.querySelectorAll('[data-run-case]:checked')].map(x=>x.value));
-  $('runCases').innerHTML=cases.map(c=>{
-    const checked = curChecked.has(c.id) ? 'checked' : '';
-    return `<label><input data-run-case type="checkbox" value="${esc(c.id)}" ${checked}> <strong>${esc(c.id)}</strong> <span class="small">${esc(c.skill||'')} · ${esc(c.category||'')}</span></label>`;
-  }).join('');
-}
+      function renderRunCases() {
+        const curChecked = new Set(
+          [...document.querySelectorAll("[data-run-case]:checked")].map(
+            (x) => x.value,
+          ),
+        );
+        $("runCases").innerHTML = cases
+          .map((c) => {
+            const checked = curChecked.has(c.id) ? "checked" : "";
+            return `<label><input data-run-case type="checkbox" value="${esc(c.id)}" ${checked}> <strong>${esc(c.id)}</strong> <span class="small">${esc(c.skill || "")} · ${esc(c.category || "")}</span></label>`;
+          })
+          .join("");
+      }
 
-window.selectAllRunCases=(checked=true)=>{
-  document.querySelectorAll('[data-run-case]').forEach(x=>x.checked=checked);
-  if(checked) $('runAll').checked=false;
-};
+      window.selectAllRunCases = (checked = true) => {
+        document
+          .querySelectorAll("[data-run-case]")
+          .forEach((x) => (x.checked = checked));
+        if (checked) $("runAll").checked = false;
+      };
 
-$('runAll').onchange = (e) => {
-  if (e.target.checked) {
-    document.querySelectorAll('[data-run-case]').forEach(x => { x.checked = false; });
-  }
-};
-$('runCases').onchange = (e) => {
-  if (e.target.matches('[data-run-case]') && e.target.checked) {
-    $('runAll').checked = false;
-  }
-};
-
-$('taskDrawerBtn').onclick=()=>openTaskDrawer();
-$('closeDrawerBtn').onclick=()=>closeTaskDrawer();
-$('taskDrawerBackdrop').onclick=()=>closeTaskDrawer();
-
-$('refreshBtn').onclick=()=>refresh().catch(e=>toast(e.message));
-$('retrySelectedBtn').onclick=async()=>{
-  if(!selected.size) return toast('Select result(s) first to retry');
-  if(!confirm(`Bulk retry and replace ${selected.size} selected result run(s) in place?`)) return;
-  try{
-    openTaskDrawer();
-    setTimeout(refresh, 200);
-    const out=await api('/api/results/retry-bulk',{
-      method:'POST',
-      body:JSON.stringify({files:[...selected],concurrency:'auto'})
-    });
-    toast(`Retried ${out.retried?.length || selected.size} run(s)`);
-    selected.clear();
-    await refresh();
-  }catch(e){
-    toast('Bulk retry error: ' + (e.message || e));
-  }
-};
-$('deleteBtn').onclick=async()=>{
-  if(!selected.size) return toast('Select result(s) first');
-  if(!confirm(`Delete ${selected.size} selected result file(s)?`)) return;
-  try{
-    await api('/api/results/delete',{method:'POST',body:JSON.stringify({files:[...selected]})});
-    selected.clear();
-    toast('Selected results deleted');
-    await refresh();
-  }catch(e){toast(e.message)}
-};
-$('runBtn').onclick=()=>{
-  renderRunCases();
-  renderSelectionMatrix();
-  if(selected.size > 0) {
-    const selectedRecords = results.filter(r => selected.has(r._file));
-    const targetCaseIds = new Set(selectedRecords.map(r => r.id));
-    $('runAll').checked = false;
-    document.querySelectorAll('[data-run-case]').forEach(x => {
-      x.checked = targetCaseIds.has(x.value);
-    });
-    const agents = uniq(selectedRecords.map(r => r.agent).filter(Boolean));
-    if(agents.length === 1) $('runAgent').value = agents[0];
-    const variants = uniq(selectedRecords.map(r => variantOf(r)).filter(Boolean));
-    if(variants.length === 1) $('runVariant').value = variants[0];
-    const models = uniq(selectedRecords.map(r => r.model).filter(Boolean));
-    if(models.length === 1) $('runModel').value = models[0];
-  } else {
-    $('runAll').checked = true;
-    document.querySelectorAll('[data-run-case]').forEach(x => {
-      x.checked = false;
-    });
-    const curVariantFilter = $('variantFilter').value;
-    if (curVariantFilter) $('runVariant').value = curVariantFilter;
-  }
-  runDialog.showModal();
-};
-$('judgeBtn').onclick=()=>{ if(!selected.size)return toast('Select result(s) first'); judgeDialog.showModal(); };
-$('exportBtn').onclick=()=>{
-  const data=results.filter(r=>selected.has(r._file)); if(!data.length)return toast('Select result(s) first');
-  const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
-  const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='eval-results-export.json'; a.click(); URL.revokeObjectURL(a.href);
-};
-$('selectVisible').onchange=(e)=>{
-  const isChecked = e.target.checked;
-  for (const r of filtered()) {
-    if (isChecked) {
-      selected.add(r._file);
-    } else {
-      selected.delete(r._file);
-    }
-  }
-  render();
-};
-function onFilterChange() {
-  syncStateToUrl();
-  render();
-}
-['search','agentFilter','variantFilter','versionFilter','modelFilter','caseFilter','judgeFilter','timeFilter','groupBy'].forEach(id=>$(id).addEventListener(id==='search'?'input':'change', onFilterChange));
-window.addEventListener('popstate', () => {
-  syncUrlToState();
-  fillFilters();
-  render();
-});
-
-$('startRun').onclick=async()=>{
-  const timeoutMs=Number($('runTimeout').value);
-  const skipPassed=$('runSkipPassed').checked;
-  const concurrency=$('runConcurrency')?.value || 'auto';
-  $('runOutput').textContent='Running…';
-  try{
-    let payload;
-    if (selected.size > 0 && !$('runCustomOverride').checked) {
-      const batches = [];
-      selectionGroupsData.forEach((g, idx) => {
-        const checkedCases = [...document.querySelectorAll(`[data-matrix-group="${idx}"]:checked`)].map(x => x.getAttribute('data-matrix-case'));
-        if (checkedCases.length > 0) {
-          batches.push({
-            agent: g.agent,
-            variant: g.variant,
-            baseline: g.variant === 'baseline',
-            model: g.model || null,
-            caseIds: checkedCases,
-            all: false
+      $("runAll").onchange = (e) => {
+        if (e.target.checked) {
+          document.querySelectorAll("[data-run-case]").forEach((x) => {
+            x.checked = false;
           });
         }
-      });
-      if (!batches.length) throw new Error('No cases selected in the matrix to run.');
-      payload = { batches, timeoutMs, skipPassed, concurrency };
-    } else {
-      const all=$('runAll').checked;
-      const variant=$('runVariant').value;
-      const baseline=variant==='baseline';
-      const caseIds=[...document.querySelectorAll('[data-run-case]:checked')].map(x=>x.value);
-      if (!all && !caseIds.length) throw new Error('Select at least one eval case.');
-      payload = {
-        agent:$('runAgent').value,variant,baseline,model:$('runModel').value||null,timeoutMs,all,caseIds,skipPassed,concurrency
       };
-    }
+      $("runCases").onchange = (e) => {
+        if (e.target.matches("[data-run-case]") && e.target.checked) {
+          $("runAll").checked = false;
+        }
+      };
 
-    openTaskDrawer();
-    setTimeout(refresh, 200);
-    const out=await api('/api/run',{method:'POST',body:JSON.stringify(payload)});
-    $('runOutput').textContent=JSON.stringify(out,null,2); await refresh();
-  }catch(e){$('runOutput').textContent=e.stack||e.message}
-};
-$('startJudge').onclick=async()=>{
-  $('startJudge').disabled = true;
-  $('startJudge').textContent = 'Judging in progress… ⚖️';
-  $('judgeOutput').textContent='Starting evaluation…';
-  const concurrency = $('judgeConcurrency')?.value || 'auto';
-  try{
-    openTaskDrawer();
-    setTimeout(refresh, 200);
-    const out=await api('/api/judge',{method:'POST',body:JSON.stringify({
-      files:[...selected],agent:$('judgeAgent').value,model:$('judgeModel').value||null,timeoutMs:Number($('judgeTimeout').value),concurrency
-    })});
-    $('judgeOutput').textContent=JSON.stringify(out,null,2);
-    toast(`Completed judging ${out.judged?.length ?? selected.size} result(s)`);
-    await refresh();
-  }catch(e){
-    $('judgeOutput').textContent=e.stack||e.message;
-    toast('Judge error: ' + e.message);
-  } finally {
-    $('startJudge').disabled = false;
-    $('startJudge').textContent = 'Start Judge';
-  }
-};
-$('saveCase').onclick=async()=>{
-  try{
-    const parsed=JSON.parse($('caseEditor').value);
-    await api('/api/cases/'+encodeURIComponent(editingCaseId),{method:'PUT',body:JSON.stringify({case:parsed})});
-    editCaseDialog.close(); toast('Eval case saved'); await refresh();
-  }catch(e){toast(e.message)}
-};
+      $("taskDrawerBtn").onclick = () => openTaskDrawer();
+      $("closeDrawerBtn").onclick = () => closeTaskDrawer();
+      $("taskDrawerBackdrop").onclick = () => closeTaskDrawer();
 
-setInterval(()=>{
-  const hasActive = Object.values(activeTasks).some(t => t.status === 'running') || Object.keys(activeRetries).length > 0 || Object.keys(activeJudgments).length > 0;
-  if (hasActive || isTaskDrawerOpen || ($('autoRefresh').checked && ![runDialog,editCaseDialog].some(d=>d.open))) {
-    refresh().catch(()=>{});
-  }
-}, 1200);
+      $("refreshBtn").onclick = () => refresh().catch((e) => toast(e.message));
+      $("retrySelectedBtn").onclick = async () => {
+        if (!selected.size) return toast("Select result(s) first to retry");
+        if (
+          !confirm(
+            `Bulk retry and replace ${selected.size} selected result run(s) in place?`,
+          )
+        )
+          return;
+        try {
+          openTaskDrawer();
+          setTimeout(refresh, 200);
+          const out = await api("/api/results/retry-bulk", {
+            method: "POST",
+            body: JSON.stringify({ files: [...selected], concurrency: "auto" }),
+          });
+          toast(`Retried ${out.retried?.length || selected.size} run(s)`);
+          selected.clear();
+          await refresh();
+        } catch (e) {
+          toast("Bulk retry error: " + (e.message || e));
+        }
+      };
+      $("deleteBtn").onclick = async () => {
+        if (!selected.size) return toast("Select result(s) first");
+        if (!confirm(`Delete ${selected.size} selected result file(s)?`))
+          return;
+        try {
+          await api("/api/results/delete", {
+            method: "POST",
+            body: JSON.stringify({ files: [...selected] }),
+          });
+          selected.clear();
+          toast("Selected results deleted");
+          await refresh();
+        } catch (e) {
+          toast(e.message);
+        }
+      };
+      $("runBtn").onclick = () => {
+        renderRunCases();
+        renderSelectionMatrix();
+        if (selected.size > 0) {
+          const selectedRecords = results.filter((r) => selected.has(r._file));
+          const targetCaseIds = new Set(selectedRecords.map((r) => r.id));
+          $("runAll").checked = false;
+          document.querySelectorAll("[data-run-case]").forEach((x) => {
+            x.checked = targetCaseIds.has(x.value);
+          });
+          const agents = uniq(
+            selectedRecords.map((r) => r.agent).filter(Boolean),
+          );
+          if (agents.length === 1) $("runAgent").value = agents[0];
+          const variants = uniq(
+            selectedRecords.map((r) => variantOf(r)).filter(Boolean),
+          );
+          if (variants.length === 1) $("runVariant").value = variants[0];
+          const models = uniq(
+            selectedRecords.map((r) => r.model).filter(Boolean),
+          );
+          if (models.length === 1) $("runModel").value = models[0];
+        } else {
+          $("runAll").checked = true;
+          document.querySelectorAll("[data-run-case]").forEach((x) => {
+            x.checked = false;
+          });
+          const curVariantFilter = $("variantFilter").value;
+          if (curVariantFilter) $("runVariant").value = curVariantFilter;
+        }
+        runDialog.showModal();
+      };
+      $("judgeBtn").onclick = () => {
+        if (!selected.size) return toast("Select result(s) first");
+        judgeDialog.showModal();
+      };
+      $("exportBtn").onclick = () => {
+        const data = results.filter((r) => selected.has(r._file));
+        if (!data.length) return toast("Select result(s) first");
+        const blob = new Blob([JSON.stringify(data, null, 2)], {
+          type: "application/json",
+        });
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = "eval-results-export.json";
+        a.click();
+        URL.revokeObjectURL(a.href);
+      };
+      $("selectVisible").onchange = (e) => {
+        const isChecked = e.target.checked;
+        for (const r of filtered()) {
+          if (isChecked) {
+            selected.add(r._file);
+          } else {
+            selected.delete(r._file);
+          }
+        }
+        render();
+      };
+      function onFilterChange() {
+        syncStateToUrl();
+        render();
+      }
+      [
+        "search",
+        "agentFilter",
+        "variantFilter",
+        "versionFilter",
+        "modelFilter",
+        "caseFilter",
+        "judgeFilter",
+        "timeFilter",
+        "groupBy",
+      ].forEach((id) =>
+        $(id).addEventListener(
+          id === "search" ? "input" : "change",
+          onFilterChange,
+        ),
+      );
+      window.addEventListener("popstate", () => {
+        syncUrlToState();
+        fillFilters();
+        render();
+      });
 
-syncUrlToState();
-refresh().catch(e=>toast(e.message));
-</script>
-</body>
+      $("startRun").onclick = async () => {
+        const timeoutMs = Number($("runTimeout").value);
+        const skipPassed = $("runSkipPassed").checked;
+        const concurrency = $("runConcurrency")?.value || "auto";
+        $("runOutput").textContent = "Running…";
+        try {
+          let payload;
+          if (selected.size > 0 && !$("runCustomOverride").checked) {
+            const batches = [];
+            selectionGroupsData.forEach((g, idx) => {
+              const checkedCases = [
+                ...document.querySelectorAll(
+                  `[data-matrix-group="${idx}"]:checked`,
+                ),
+              ].map((x) => x.getAttribute("data-matrix-case"));
+              if (checkedCases.length > 0) {
+                batches.push({
+                  agent: g.agent,
+                  variant: g.variant,
+                  baseline: g.variant === "baseline",
+                  model: g.model || null,
+                  caseIds: checkedCases,
+                  all: false,
+                });
+              }
+            });
+            if (!batches.length)
+              throw new Error("No cases selected in the matrix to run.");
+            payload = { batches, timeoutMs, skipPassed, concurrency };
+          } else {
+            const all = $("runAll").checked;
+            const variant = $("runVariant").value;
+            const baseline = variant === "baseline";
+            const caseIds = [
+              ...document.querySelectorAll("[data-run-case]:checked"),
+            ].map((x) => x.value);
+            if (!all && !caseIds.length)
+              throw new Error("Select at least one eval case.");
+            payload = {
+              agent: $("runAgent").value,
+              variant,
+              baseline,
+              model: $("runModel").value || null,
+              timeoutMs,
+              all,
+              caseIds,
+              skipPassed,
+              concurrency,
+            };
+          }
+
+          openTaskDrawer();
+          setTimeout(refresh, 200);
+          const out = await api("/api/run", {
+            method: "POST",
+            body: JSON.stringify(payload),
+          });
+          $("runOutput").textContent = JSON.stringify(out, null, 2);
+          await refresh();
+        } catch (e) {
+          $("runOutput").textContent = e.stack || e.message;
+        }
+      };
+      $("startJudge").onclick = async () => {
+        $("startJudge").disabled = true;
+        $("startJudge").textContent = "Judging in progress… ⚖️";
+        $("judgeOutput").textContent = "Starting evaluation…";
+        const concurrency = $("judgeConcurrency")?.value || "auto";
+        try {
+          openTaskDrawer();
+          setTimeout(refresh, 200);
+          const out = await api("/api/judge", {
+            method: "POST",
+            body: JSON.stringify({
+              files: [...selected],
+              agent: $("judgeAgent").value,
+              model: $("judgeModel").value || null,
+              timeoutMs: Number($("judgeTimeout").value),
+              concurrency,
+            }),
+          });
+          $("judgeOutput").textContent = JSON.stringify(out, null, 2);
+          toast(
+            `Completed judging ${out.judged?.length ?? selected.size} result(s)`,
+          );
+          await refresh();
+        } catch (e) {
+          $("judgeOutput").textContent = e.stack || e.message;
+          toast("Judge error: " + e.message);
+        } finally {
+          $("startJudge").disabled = false;
+          $("startJudge").textContent = "Start Judge";
+        }
+      };
+      $("saveCase").onclick = async () => {
+        try {
+          const parsed = JSON.parse($("caseEditor").value);
+          await api("/api/cases/" + encodeURIComponent(editingCaseId), {
+            method: "PUT",
+            body: JSON.stringify({ case: parsed }),
+          });
+          editCaseDialog.close();
+          toast("Eval case saved");
+          await refresh();
+        } catch (e) {
+          toast(e.message);
+        }
+      };
+
+      setInterval(() => {
+        const hasActive =
+          Object.values(activeTasks).some((t) => t.status === "running") ||
+          Object.keys(activeRetries).length > 0 ||
+          Object.keys(activeJudgments).length > 0;
+        if (
+          hasActive ||
+          isTaskDrawerOpen ||
+          ($("autoRefresh").checked &&
+            ![runDialog, editCaseDialog].some((d) => d.open))
+        ) {
+          refresh().catch(() => {});
+        }
+      }, 1200);
+
+      syncUrlToState();
+      refresh().catch((e) => toast(e.message));
+    </script>
+  </body>
 </html>
