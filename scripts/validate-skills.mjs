@@ -41,7 +41,7 @@ export function validateSkills(root = skillsRoot) {
   const errors = [];
   const warnings = [];
   const seen = new Set();
-  const dirs = fs.readdirSync(root, { withFileTypes: true }).filter((d) => d.isDirectory());
+  const dirs = fs.readdirSync(root, { withFileTypes: true }).filter((d) => d.isDirectory() && !d.name.startsWith('.'));
 
   for (const dir of dirs) {
     const skillDir = path.join(root, dir.name);

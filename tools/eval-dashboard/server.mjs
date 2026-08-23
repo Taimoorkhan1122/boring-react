@@ -842,6 +842,107 @@ async function handleApi(req, res, url) {
     }
   }
 
+  if (req.method === 'POST' && url.pathname === '/api/results/retry-bulk') {
+    const body = await readBody(req);
+    const files = Array.isArray(body.files) ? body.files : (body.file ? [body.file] : []);
+    if (!files.length) throw new Error('files array is required.');
+    const runner = findRunner();
+    if (!runner) throw new Error('Could not locate run-agent.mjs. Set EVAL_RUNNER.');
+
+    const timeoutMs = Number(body.timeoutMs || 180000);
+    const concurrency = body.concurrency || 'auto';
+    const limit = getSystemConcurrencyLimit(concurrency);
+    const taskId = `retry-bulk-${Date.now()}`;
+
+    createTask(taskId, {
+      type: 'retry',
+      typeLabel: 'Bulk Retry & Replace',
+      title: `Bulk retry ${files.length} run(s)`,
+      total: files.length,
+      concurrency: limit
+    });
+
+    appendTaskOutput(taskId, `Starting bulk retry for ${files.length} run(s) (concurrency limit: ${limit})...\n`, 'stdout');
+
+    let completed = 0;
+    const resultsOut = [];
+
+    const doRetryOne = async (relFile) => {
+      const file = resultPathFromRelative(relFile);
+      if (!fs.existsSync(file)) return { file: relFile, ok: false, error: 'File not found' };
+      const result = safeJsonParse(fs.readFileSync(file, 'utf8'));
+      if (!result) return { file: relFile, ok: false, error: 'Invalid JSON' };
+
+      const isBaseline = result.variant === 'baseline' || relFile.includes('-baseline');
+      const args = [runner, '--agent', result.agent, '--case', result.id, '--timeout-ms', String(timeoutMs)];
+      if (isBaseline) args.push('--baseline');
+      if (result.model) args.push('--model', result.model);
+
+      appendTaskOutput(taskId, `[start] Retrying ${result.id} (${result.agent} ${result.variant || 'skill'})\n`, 'stdout');
+
+      activeRetries.set(relFile, {
+        file: relFile,
+        caseId: result.id,
+        agent: result.agent,
+        model: result.model,
+        startedAt: new Date().toISOString(),
+        stdout: '',
+        stderr: ''
+      });
+
+      try {
+        const exec = await runProcess(process.execPath, args, {
+          timeoutMs: timeoutMs + 5000,
+          onStdout: (chunk, full) => {
+            const cur = activeRetries.get(relFile);
+            if (cur) cur.stdout = full;
+          },
+          onStderr: (chunk, full) => {
+            const cur = activeRetries.get(relFile);
+            if (cur) cur.stderr = full;
+          }
+        });
+
+        let oldAction = 'kept';
+        if (exec.exitCode === 0 && fs.existsSync(file)) {
+          if (body.archive) {
+            const archiveDir = path.join(resultsRoot, '.archive');
+            fs.mkdirSync(archiveDir, { recursive: true });
+            const archivePath = path.join(archiveDir, path.basename(file));
+            fs.renameSync(file, archivePath);
+            oldAction = 'archived';
+          } else {
+            fs.unlinkSync(file);
+            oldAction = 'deleted';
+          }
+        }
+
+        completed++;
+        appendTaskOutput(taskId, `[done ${completed}/${files.length}] Retried ${result.id}: exit=${exec.exitCode} (${oldAction} old)\n`, 'stdout');
+        const resEntry = { file: relFile, ok: exec.exitCode === 0, oldAction, execution: exec };
+        resultsOut.push(resEntry);
+        return resEntry;
+      } catch (err) {
+        completed++;
+        appendTaskOutput(taskId, `[error ${completed}/${files.length}] Failed retrying ${result.id}: ${err.message}\n`, 'stderr');
+        const resEntry = { file: relFile, ok: false, error: err.message };
+        resultsOut.push(resEntry);
+        return resEntry;
+      } finally {
+        activeRetries.delete(relFile);
+      }
+    };
+
+    try {
+      await asyncPool(limit, files, doRetryOne);
+      completeTask(taskId, { exitCode: 0, completed, total: files.length });
+      return sendJson(res, 200, { ok: true, retried: resultsOut });
+    } catch (err) {
+      completeTask(taskId, { exitCode: 1, error: err.message });
+      throw err;
+    }
+  }
+
   if (req.method === 'POST' && url.pathname === '/api/results/delete') {
     const body = await readBody(req);
     const files = Array.isArray(body.files) ? body.files : (body.file ? [body.file] : []);

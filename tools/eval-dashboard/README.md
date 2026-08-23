@@ -13,8 +13,10 @@ Local, dependency-free dashboard for the JSON results produced by `run-agent.mjs
 - **Variant Selector**: run evaluations in **With skills** mode or isolated **Baseline (no skills)** control arm directly from the UI
 - **Task Drawer & Live Log Streaming**: header pulse indicator and slide-over drawer streaming live stdout/stderr logs from background runners and LLM judges
 - **Process Group Isolation & Leak Prevention**: spawns runners in detached POSIX process groups with tree termination (`SIGTERM`/`SIGKILL`) to eliminate orphaned background MCP processes
-- **Judgment Status Filter & URL State Sync**: filter by `all`, `judged`, `unjudged`, `passed`, or `failed` with two-way URL query parameter synchronization (`?q=`, `?agent=`, `?variant=`, `?version=`, `?model=`, `?case=`, `?judge=`, `?time=`, `?groupBy=`)
-- Select one or many runs with bulk deletion, judgment, export, and grouped execution
+- **Judgment Status & Execution Errors Filter**: filter by `all`, `errors` (crashed, non-zero exit, timeout), `judged`, `unjudged`, `passed`, or `failed` with two-way URL query parameter synchronization (`?q=`, `?agent=`, `?variant=`, `?version=`, `?model=`, `?case=`, `?judge=`, `?time=`, `?groupBy=`)
+- **Interactive Metric Cards**: click the "Execution errors" summary metric card to instantly filter to crashed/failed processes
+- **Bulk Retry & Replace**: select multiple failed runs or execution errors and retry them all in-place with parallel concurrency streaming
+- Select one or many runs with bulk deletion, judgment, retry, export, and grouped execution
 - Retry & replace failed runs in-place with live execution streaming
 - Configure agent, model, timeout, and parallel workers for new runs (Claude, Codex, OpenCode, Antigravity/AGY) with automatic provider prefix normalization (e.g. `opencode/big-pickle`)
 - Run an LLM judge (Claude, Codex, OpenCode, Antigravity/AGY) in parallel over selected results with real-time log streaming

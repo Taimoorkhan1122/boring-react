@@ -330,6 +330,7 @@ textarea.code{min-height:420px;font-family:ui-monospace,SFMono-Regular,Menlo,mon
     </button>
     <button id="refreshBtn">Refresh</button>
     <button id="exportBtn">Export selected</button>
+    <button id="retrySelectedBtn" style="background:#2a1a1a;color:#ff9e9e;border:1px solid #5a2e2e" title="Bulk retry and replace selected run(s) in place">Retry selected</button>
     <button id="deleteBtn" class="danger">Delete selected</button>
     <button id="judgeBtn">Judge selected</button>
     <button id="runBtn" class="primary">Run evals</button>
@@ -351,8 +352,9 @@ textarea.code{min-height:420px;font-family:ui-monospace,SFMono-Regular,Menlo,mon
       <select id="versionFilter" aria-label="Filter by content version"><option value="">All content versions</option></select>
       <select id="modelFilter" aria-label="Filter by model"><option value="">All models</option></select>
       <select id="caseFilter" aria-label="Filter by test case"><option value="">All test cases</option></select>
-      <select id="judgeFilter" aria-label="Filter by judgment status">
+      <select id="judgeFilter" aria-label="Filter by status and judgments">
         <option value="">All judgment states</option>
+        <option value="errors">⚠️ Execution errors (crashed / non-zero / timeout)</option>
         <option value="judged">Judged only</option>
         <option value="unjudged">Unjudged only</option>
         <option value="passed">Judged: Passed</option>
@@ -778,12 +780,17 @@ function filtered() {
     if(version && r.evalFingerprint !== version) return false;
     if(cutoff && new Date(r.startedAt||r._mtime).getTime()<cutoff) return false;
     if(judge) {
-      const lj = latestJudgment(r);
-      const hasVerdict = Boolean(lj?.verdict);
-      if(judge === 'judged' && !hasVerdict) return false;
-      if(judge === 'unjudged' && hasVerdict) return false;
-      if(judge === 'passed' && (!hasVerdict || !lj.verdict.pass)) return false;
-      if(judge === 'failed' && (!hasVerdict || lj.verdict.pass)) return false;
+      if(judge === 'errors') {
+        const hasErr = r.exitCode !== 0 || Boolean(r.signal) || Boolean(r.error) || (r.exitCode === null && !r.dryRun);
+        if(!hasErr) return false;
+      } else {
+        const lj = latestJudgment(r);
+        const hasVerdict = Boolean(lj?.verdict);
+        if(judge === 'judged' && !hasVerdict) return false;
+        if(judge === 'unjudged' && hasVerdict) return false;
+        if(judge === 'passed' && (!hasVerdict || !lj.verdict.pass)) return false;
+        if(judge === 'failed' && (!hasVerdict || lj.verdict.pass)) return false;
+      }
     }
     if(q) {
       const vText = variantOf(r) === 'baseline' ? 'baseline no skills' : 'with skill skills';
@@ -795,11 +802,20 @@ function filtered() {
   });
 }
 
+function filterByErrors() {
+  const jf = $('judgeFilter');
+  if (jf) {
+    jf.value = 'errors';
+    syncUrlState();
+    render();
+  }
+}
+
 function renderMetrics(view) {
   const judged=view.filter(r=>latestJudgment(r)?.verdict);
   const passed=judged.filter(r=>latestJudgment(r).verdict.pass).length;
   const failed=judged.length-passed;
-  const execErrors=view.filter(r=>r.exitCode!==0).length;
+  const execErrors=view.filter(r=>r.exitCode!==0 || Boolean(r.signal) || Boolean(r.error)).length;
   const passRate=judged.length ? Math.round(passed/judged.length*100) : null;
   const failRate=judged.length ? Math.round(failed/judged.length*100) : null;
   const passRateCls=passRate===null ? 'muted' : passRate>=80 ? 'good' : passRate>=50 ? 'warn' : 'bad';
@@ -817,10 +833,10 @@ function renderMetrics(view) {
       <span>Failure rate</span>
       <div class="foot">${failed} failed of ${judged.length} judged</div>
     </div>
-    <div class="metric">
+    <div class="metric" onclick="filterByErrors()" style="cursor:${execErrors?'pointer':'default'};transition:background 0.15s" title="${execErrors?'Click to filter execution errors':''}">
       <b class="${execErrors?'bad':''}">${execErrors}</b>
       <span>Execution errors</span>
-      <div class="foot">${execErrors?'Process crashes/non-zero':'0 process crashes'}</div>
+      <div class="foot">${execErrors?'Click to filter error runs':'0 process crashes'}</div>
     </div>
     <div class="statstrip">
       <div class="stat"><span>Runs</span><b>${view.length}</b></div>
@@ -1331,6 +1347,23 @@ $('closeDrawerBtn').onclick=()=>closeTaskDrawer();
 $('taskDrawerBackdrop').onclick=()=>closeTaskDrawer();
 
 $('refreshBtn').onclick=()=>refresh().catch(e=>toast(e.message));
+$('retrySelectedBtn').onclick=async()=>{
+  if(!selected.size) return toast('Select result(s) first to retry');
+  if(!confirm(`Bulk retry and replace ${selected.size} selected result run(s) in place?`)) return;
+  try{
+    openTaskDrawer();
+    setTimeout(refresh, 200);
+    const out=await api('/api/results/retry-bulk',{
+      method:'POST',
+      body:JSON.stringify({files:[...selected],concurrency:'auto'})
+    });
+    toast(`Retried ${out.retried?.length || selected.size} run(s)`);
+    selected.clear();
+    await refresh();
+  }catch(e){
+    toast('Bulk retry error: ' + (e.message || e));
+  }
+};
 $('deleteBtn').onclick=async()=>{
   if(!selected.size) return toast('Select result(s) first');
   if(!confirm(`Delete ${selected.size} selected result file(s)?`)) return;
