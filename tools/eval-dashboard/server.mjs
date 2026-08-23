@@ -273,7 +273,7 @@ function completeTask(id, { exitCode = 0, timedOut = false, error = null } = {})
 // Map of taskId -> { killTree, pid } for active processes
 const activeProcesses = new Map();
 
-function runProcess(command, args, { timeoutMs = 180000, onStdout, onStderr, taskId } = {}) {
+function runProcess(command, args, { timeoutMs = 300000, onStdout, onStderr, taskId } = {}) {
   return new Promise((resolve) => {
     const isPosix = process.platform !== 'win32';
     const child = spawn(command, args, {
@@ -585,7 +585,7 @@ async function handleApi(req, res, url) {
     const runner = findRunner();
     if (!runner) throw new Error('Could not locate run-agent.mjs. Set EVAL_RUNNER.');
 
-    const timeoutMs = Number(body.timeoutMs || 180000);
+    const timeoutMs = Number(body.timeoutMs || 300000);
     const skipPassed = body.skipPassed !== false;
     const force = Boolean(body.force);
     const concurrency = getSystemConcurrencyLimit(body.concurrency || 2);
@@ -689,7 +689,7 @@ async function handleApi(req, res, url) {
     const files = Array.isArray(body.files) ? body.files : [];
     const agent = body.agent;
     const model = body.model || null;
-    const timeoutMs = Number(body.timeoutMs || 180000);
+    const timeoutMs = Number(body.timeoutMs || 300000);
     const concurrency = getSystemConcurrencyLimit(body.concurrency || 2);
 
     if (!files.length) throw new Error('Select at least one result.');
@@ -814,7 +814,7 @@ async function handleApi(req, res, url) {
     if (!runner) throw new Error('Could not locate run-agent.mjs. Set EVAL_RUNNER.');
 
     const isBaseline = result.variant === 'baseline' || relative.includes('-baseline');
-    const timeoutMs = Number(body.timeoutMs || 180000);
+    const timeoutMs = Number(body.timeoutMs || 300000);
     const args = [runner, '--agent', result.agent, '--case', result.id, '--timeout-ms', String(timeoutMs)];
     if (isBaseline) args.push('--baseline');
     if (result.model) args.push('--model', result.model);
@@ -886,7 +886,7 @@ async function handleApi(req, res, url) {
     const runner = findRunner();
     if (!runner) throw new Error('Could not locate run-agent.mjs. Set EVAL_RUNNER.');
 
-    const timeoutMs = Number(body.timeoutMs || 180000);
+    const timeoutMs = Number(body.timeoutMs || 300000);
     const concurrency = body.concurrency || 'auto';
     const limit = getSystemConcurrencyLimit(concurrency);
     const taskId = `retry-bulk-${Date.now()}`;

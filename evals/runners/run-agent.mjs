@@ -142,7 +142,7 @@ function parseArgs(argv) {
     model: null,
     baseline: false,
     cwd: null,
-    timeoutMs: 180000,
+    timeoutMs: 300000,
     skipPassed: false,
     onlyMissing: false,
     force: false,
