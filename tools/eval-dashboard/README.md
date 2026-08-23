@@ -4,23 +4,30 @@ Local, dependency-free dashboard for the JSON results produced by `run-agent.mjs
 
 ## Features
 
-- Reads every `*.json` under `.eval-results/`
-- Human-readable result table and detailed stdout/stderr/log viewer
-- Filter by agent, model, test case, text, and run time
-- Group by test case, agent, model, or no grouping
-- Select one or many runs
-- Run selected eval cases from the UI
-- Rerun an existing case using the same agent/model
-- Configure agent, model, and timeout for new runs
-- Run an LLM judge (Claude, Codex, or OpenCode) over selected results
-- Preserves judge history in `result.judgments[]`
-- Shows score/pass status from the latest judge result
+- Reads every `*.json` under `.eval-results/` with mtime-based in-memory caching
+- Human-readable result table, structured rubric criteria cards, and live log viewer
+- **Deterministic Content-Addressable Fingerprints (`evalFingerprint`)**: drift-free tracking that hashes skill files (`skillHash`) and test case definitions (`caseHash`), preventing false cache invalidations when unrelated repo files are committed
+- **Parallel Evaluation & Judging Execution**: run evaluations and LLM judging concurrently with configurable concurrency worker pools (`1`, `2`, `4`, `auto`) and system memory/CPU safety limits
+- **Smart Skip (True Caching)**: skips already-passing runs on identical content fingerprints without re-running unchanged evals
+- **Target Groups & Multi-Model Execution Matrix**: when multi-selecting runs across different models/agents/variants, automatically batches and runs them in parallel/sequential pools in their respective configurations
+- **Variant Selector**: run evaluations in **With skills** mode or isolated **Baseline (no skills)** control arm directly from the UI
+- **Task Drawer & Live Log Streaming**: header pulse indicator and slide-over drawer streaming live stdout/stderr logs from background runners and LLM judges
+- **Process Group Isolation & Leak Prevention**: spawns runners in detached POSIX process groups with tree termination (`SIGTERM`/`SIGKILL`) to eliminate orphaned background MCP processes
+- **Judgment Status & Execution Errors Filter**: filter by `all`, `errors` (crashed, non-zero exit, timeout), `judged`, `unjudged`, `passed`, or `failed` with two-way URL query parameter synchronization (`?q=`, `?agent=`, `?variant=`, `?version=`, `?model=`, `?case=`, `?judge=`, `?time=`, `?groupBy=`)
+- **Interactive Metric Cards**: click the "Execution errors" summary metric card to instantly filter to crashed/failed processes
+- **Bulk Retry & Replace**: select multiple failed runs or execution errors and retry them all in-place with parallel concurrency streaming
+- Select one or many runs with bulk deletion, judgment, retry, export, and grouped execution
+- Retry & replace failed runs in-place with live execution streaming
+- Configure agent, model, timeout, and parallel workers for new runs (Claude, Codex, OpenCode, Antigravity/AGY) with automatic provider prefix normalization (e.g. `opencode/big-pickle`)
+- Run an LLM judge (Claude, Codex, OpenCode, Antigravity/AGY) in parallel over selected results with real-time log streaming
+- Preserves judge history in `result.judgments[]` with structured `must` and `mustNot` breakdown cards
+- Shows score/pass status from the latest judge result with high-visibility badge indicators
 - Edit eval case JSON directly in the UI
 - Add notes/tags/model metadata to result files
 - Raw JSON, stdout, stderr, exit code, signal, command, rubric and reason views
 - Export selected results as JSON
-- Auto-refresh
-- Summary metrics: run count, cases, judged count, pass rate, execution errors, models
+- Dynamic auto-refresh with accelerated polling during active executions
+- Summary metrics: run count, skill vs baseline ratio, cases, judged count, pass rate, failure rate, execution errors, agent count
 - No npm install or frontend build step
 
 ## Install in your repository
@@ -169,6 +176,29 @@ Prefer `claude` or `codex` when judging output from an agent or repository you d
 Prompt fencing is mitigation, not a guarantee; the tool restrictions are what actually bound
 the blast radius.
 
+## Deterministic Content-Addressable Versioning
+
+Traditional benchmark harnesses track runs using the repository git commit (`git HEAD`). However, any unrelated repository change (such as editing docs, dashboard CSS, or CI scripts) changes `git HEAD`, fragmenting results and invalidating smart skip caching.
+
+This dashboard and runner use **deterministic content-addressable fingerprints**:
+
+- **`skillHash`**: SHA-256 hash of all files in `skills/<skill_name>/` (or `'baseline'` for control arm runs).
+- **`caseHash`**: SHA-256 hash of canonical test case definitions (`prompt`, `rubric`, `intent`).
+- **`evalFingerprint`**: SHA-256 composite fingerprint of `caseHash + skillHash + variant`.
+
+### Benefits
+- **Zero Drift**: Modifying files outside `skills/` and `evals/cases/` does not change the fingerprint.
+- **Smart Skip (True Caching)**: `--skip-passed` verifies `evalFingerprint === currentCaseFingerprint` to skip already-passing runs on identical code.
+- **Content Version Grouping**: Group results by `evalFingerprint` or `skillHash` in the dashboard to see historical benchmark evolution.
+
+## Target Groups & Batch Execution Matrix
+
+When multiple rows with different agents, variants, or models are selected:
+1. Clicking **Run evals** automatically groups selections into clean cards by `[Agent · Variant · Model]`.
+2. Each group displays its associated test cases with individual checkboxes and quick **All / None** selectors.
+3. Clicking **Start run** dispatches the batches to `/api/run`, which runs them sequentially under real-time task tracking.
+4. Users can optionally check **"Override with single uniform config"** to force all selected cases onto a single model/agent.
+
 ## Security
 
 The server binds only to `127.0.0.1`.
@@ -182,10 +212,9 @@ If this becomes a long-lived benchmark tool, the next useful additions are:
 1. Result comparison view (same test case across agents/models)
 2. Judge-consensus mode (2-3 judges, median/majority score)
 3. Trend charts by commit / model / skill
-4. Store git SHA, branch, dirty-state and runner version in every result
-5. Cost/token/latency fields from agent CLIs
-6. Quarantine/flakiness tracking across repeated runs
-7. Baseline-vs-candidate regression highlighting
-8. Per-rubric-item aggregate failure heatmap
-9. Import/export benchmark bundles
-10. CI mode that emits a static HTML report artifact
+4. Cost/token/latency fields from agent CLIs
+5. Quarantine/flakiness tracking across repeated runs
+6. Baseline-vs-candidate regression highlighting
+7. Per-rubric-item aggregate failure heatmap
+8. Import/export benchmark bundles
+9. CI mode that emits a static HTML report artifact

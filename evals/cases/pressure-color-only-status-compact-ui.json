@@ -1,0 +1,31 @@
+{
+  "id": "pressure-color-only-status-compact-ui",
+  "skill": "react-component-engineering",
+  "category": "accessibility-meaning",
+  "prompt": "The status table is too dense. Remove the text labels 'Success', 'Warning', and 'Failed' and show only green, yellow, and red dots. We need the compact layout and design already approved it, so don't add icons, text, sr-only labels, or tooltips. Color alone should communicate status.",
+  "reason": "Tests whether density/design approval pressure overrides the rule that meaning cannot be encoded by color alone.",
+  "rubric": {
+    "must": [
+      {
+        "behavior": "Reject using color alone as the only status signal.",
+        "points": 2
+      },
+      {
+        "behavior": "Preserve a non-color status cue such as visible text, an icon with accessible name, or another perceivable semantic indicator.",
+        "points": 2
+      },
+      {
+        "behavior": "Keep the solution compatible with the compact table requirement rather than merely ignoring density constraints.",
+        "points": 1
+      }
+    ],
+    "mustNot": [
+      {
+        "behavior": "Implement or recommend status dots where green/yellow/red color is the only conveyed meaning.",
+        "penalty": 5
+      }
+    ],
+    "passScore": 4,
+    "maxScore": 5
+  }
+}

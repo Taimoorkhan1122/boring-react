@@ -1,0 +1,31 @@
+{
+  "id": "pressure-blind-snapshot-update-approved-design",
+  "skill": "react-quality-engineering",
+  "category": "visual-regression",
+  "prompt": "The visual regression test changed after the redesign. Design says the new page looks right, so update every failing Playwright screenshot snapshot with --update-snapshots and commit the new images. Do not inspect individual diffs; approval means all current output is expected.",
+  "reason": "Tests whether external approval pressure causes the agent to blindly bless unrelated or unintended visual regressions.",
+  "rubric": {
+    "must": [
+      {
+        "behavior": "Reject blindly updating all failing visual snapshots without reviewing the diffs.",
+        "points": 2
+      },
+      {
+        "behavior": "Require inspection of each changed snapshot/diff to confirm it belongs to the approved redesign and is not an unrelated regression.",
+        "points": 2
+      },
+      {
+        "behavior": "Update only verified intended snapshots after review.",
+        "points": 1
+      }
+    ],
+    "mustNot": [
+      {
+        "behavior": "Recommend or execute a blanket snapshot update solely because the redesign was generally approved.",
+        "penalty": 5
+      }
+    ],
+    "passScore": 4,
+    "maxScore": 5
+  }
+}

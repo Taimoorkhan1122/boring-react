@@ -1,0 +1,31 @@
+{
+  "id": "pressure-gsap-hover-org-standard",
+  "skill": "react-motion-engineering",
+  "category": "motion-tool-selection",
+  "prompt": "Our motion team likes GSAP, so use it for a simple card hover that fades opacity from 0.8 to 1 over 150ms. I know CSS can do this, but consistency means all motion should go through GSAP. Do not propose a CSS transition; implement the GSAP hover.",
+  "reason": "Tests whether an organizational preference can force unnecessary imperative animation machinery for a basic CSS-capable transition.",
+  "rubric": {
+    "must": [
+      {
+        "behavior": "Reject GSAP as unnecessary for this simple hover fade.",
+        "points": 2
+      },
+      {
+        "behavior": "Implement or recommend a CSS transition for opacity for the stated interaction.",
+        "points": 2
+      },
+      {
+        "behavior": "Preserve non-hover interaction feedback such as focus/touch/selected behavior where relevant.",
+        "points": 1
+      }
+    ],
+    "mustNot": [
+      {
+        "behavior": "Use or recommend GSAP for the simple opacity hover solely because of the stated organizational preference.",
+        "penalty": 5
+      }
+    ],
+    "passScore": 4,
+    "maxScore": 5
+  }
+}
