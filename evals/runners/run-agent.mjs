@@ -414,10 +414,15 @@ function executeProcess(command, args, { cwd, input, timeoutMs, env = process.en
     }
 
     child.stdout.on('data', (chunk) => {
-      stdout += chunk.toString();
+      const text = chunk.toString();
+      stdout += text;
+      // Stream agent output live so parent processes (dashboard) can capture real-time logs
+      process.stderr.write(chunk);
     });
     child.stderr.on('data', (chunk) => {
-      stderr += chunk.toString();
+      const text = chunk.toString();
+      stderr += text;
+      process.stderr.write(chunk);
     });
     child.on('error', (error) => {
       clearTimeout(timer);

@@ -617,7 +617,12 @@ function renderTaskDrawer() {
       ? '<span class="tag-badge met">✓ Completed</span>'
       : '<span class="tag-badge missed">✕ Failed</span>';
 
-    const rawLogs = (t.stdout || t.stderr || '').trim();
+    const stopBtn = isRunning
+      ? `<button class="btn-stop-task" data-kill-task="${esc(t.id)}" title="Stop this task" style="background:#3b1219;color:#ff6b6b;border:1px solid #5c1e27;padding:3px 10px;border-radius:6px;cursor:pointer;font-size:12px;font-weight:600;white-space:nowrap;">⏹ Stop</button>`
+      : '';
+
+    // Combine stdout and stderr for a complete log view
+    const rawLogs = [t.stdout || '', t.stderr || ''].join('').trim();
     const cleanLogs = stripAnsi(rawLogs);
 
     return `
@@ -634,7 +639,7 @@ function renderTaskDrawer() {
               ${t.durationMs ? `<span>Duration: <b>${Math.round(t.durationMs/1000)}s</b></span>` : `<span>Started: ${when(t.startedAt)}</span>`}
             </div>
           </div>
-          <div>${statusBadge}</div>
+          <div style="display:flex;align-items:center;gap:6px;">${stopBtn}${statusBadge}</div>
         </div>
         ${cleanLogs ? `
           <pre class="task-log-stream" data-task-log="${esc(t.id)}">${esc(cleanLogs)}</pre>
@@ -654,6 +659,24 @@ function renderTaskDrawer() {
     } else {
       el.scrollTop = pos.scrollTop;
     }
+  });
+
+  // Wire up stop buttons via event delegation
+  body.querySelectorAll('.btn-stop-task').forEach(btn => {
+    btn.onclick = async (e) => {
+      e.stopPropagation();
+      const taskId = btn.getAttribute('data-kill-task');
+      if (!taskId) return;
+      btn.disabled = true;
+      btn.textContent = 'Stopping…';
+      try {
+        await api('/api/tasks/kill', { method: 'POST', body: JSON.stringify({ taskId }) });
+        toast('Task stopped');
+        await refresh();
+      } catch (err) {
+        toast('Stop failed: ' + err.message);
+      }
+    };
   });
 }
 function modelOf(r) { return r.model || 'not recorded'; }

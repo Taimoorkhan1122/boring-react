@@ -270,7 +270,10 @@ function completeTask(id, { exitCode = 0, timedOut = false, error = null } = {})
   t.durationMs = Date.now() - new Date(t.startedAt).getTime();
 }
 
-function runProcess(command, args, { timeoutMs = 180000, onStdout, onStderr } = {}) {
+// Map of taskId -> { killTree, pid } for active processes
+const activeProcesses = new Map();
+
+function runProcess(command, args, { timeoutMs = 180000, onStdout, onStderr, taskId } = {}) {
   return new Promise((resolve) => {
     const isPosix = process.platform !== 'win32';
     const child = spawn(command, args, {
@@ -297,6 +300,16 @@ function runProcess(command, args, { timeoutMs = 180000, onStdout, onStderr } = 
       } catch {}
     }
 
+    // Track the child process for the kill API
+    if (taskId) {
+      const existing = activeProcesses.get(taskId);
+      if (existing) {
+        existing.children.push({ killTree, pid: child.pid });
+      } else {
+        activeProcesses.set(taskId, { killTree, pid: child.pid, children: [{ killTree, pid: child.pid }] });
+      }
+    }
+
     const timer = setTimeout(() => {
       timedOut = true;
       killTree('SIGTERM');
@@ -316,14 +329,34 @@ function runProcess(command, args, { timeoutMs = 180000, onStdout, onStderr } = 
     child.on('error', (error) => {
       clearTimeout(timer);
       killTree('SIGKILL');
+      if (taskId) activeProcesses.delete(taskId);
       resolve({ exitCode: null, signal: null, stdout, stderr, error: error.message, timedOut });
     });
     child.on('close', (exitCode, signal) => {
       clearTimeout(timer);
       killTree('SIGTERM');
+      // Remove this specific child from the tracking
+      if (taskId) {
+        const entry = activeProcesses.get(taskId);
+        if (entry) {
+          entry.children = entry.children.filter(c => c.pid !== child.pid);
+          if (entry.children.length === 0) activeProcesses.delete(taskId);
+        }
+      }
       resolve({ exitCode, signal, stdout, stderr, timedOut });
     });
   });
+}
+
+function killTask(taskId) {
+  const entry = activeProcesses.get(taskId);
+  if (!entry) return false;
+  for (const child of entry.children) {
+    child.killTree('SIGTERM');
+    setTimeout(() => child.killTree('SIGKILL'), 1200).unref();
+  }
+  activeProcesses.delete(taskId);
+  return true;
 }
 
 // Untrusted regions of the judge prompt (agent stdout/stderr, and the reason string
@@ -603,6 +636,7 @@ async function handleApi(req, res, url) {
           if (force) args.push('--force');
           const result = await runProcess(process.execPath, args, {
             timeoutMs: Math.max(timeoutMs * Math.ceil(loadCases().length / concurrency), timeoutMs),
+            taskId,
             onStdout: (chunk) => appendTaskOutput(taskId, chunk, 'stdout'),
             onStderr: (chunk) => appendTaskOutput(taskId, chunk, 'stderr')
           });
@@ -619,6 +653,7 @@ async function handleApi(req, res, url) {
             appendTaskOutput(taskId, `[start] ${caseId} (${agent} · ${isBaseline ? 'baseline' : 'skill'})\n`, 'stdout');
             const result = await runProcess(process.execPath, args, {
               timeoutMs: timeoutMs + 5000,
+              taskId,
               onStdout: (chunk) => appendTaskOutput(taskId, chunk, 'stdout'),
               onStderr: (chunk) => appendTaskOutput(taskId, chunk, 'stderr')
             });
@@ -709,6 +744,7 @@ async function handleApi(req, res, url) {
       try {
         const exec = await runProcess(cmd.command, cmd.args, {
           timeoutMs,
+          taskId: parentTaskId,
           onStdout: (chunk, full) => {
             const cur = activeJudgments.get(relative);
             if (cur) cur.stdout = full;
@@ -806,6 +842,7 @@ async function handleApi(req, res, url) {
     try {
       const exec = await runProcess(process.execPath, args, {
         timeoutMs: timeoutMs + 5000,
+        taskId,
         onStdout: (chunk, full) => {
           const cur = activeRetries.get(relative);
           if (cur) cur.stdout = full;
@@ -893,13 +930,16 @@ async function handleApi(req, res, url) {
       try {
         const exec = await runProcess(process.execPath, args, {
           timeoutMs: timeoutMs + 5000,
+          taskId,
           onStdout: (chunk, full) => {
             const cur = activeRetries.get(relFile);
             if (cur) cur.stdout = full;
+            appendTaskOutput(taskId, chunk, 'stdout');
           },
           onStderr: (chunk, full) => {
             const cur = activeRetries.get(relFile);
             if (cur) cur.stderr = full;
+            appendTaskOutput(taskId, chunk, 'stderr');
           }
         });
 
@@ -961,6 +1001,16 @@ async function handleApi(req, res, url) {
       }
     }
     return sendJson(res, 200, { ok: true, count: files.length });
+  }
+
+  if (req.method === 'POST' && url.pathname === '/api/tasks/kill') {
+    const body = await readBody(req);
+    const taskId = body.taskId;
+    if (!taskId) throw new Error('taskId is required.');
+    const killed = killTask(taskId);
+    completeTask(taskId, { exitCode: 130, error: 'Cancelled by user' });
+    appendTaskOutput(taskId, '\n[cancelled] Task stopped by user\n', 'stderr');
+    return sendJson(res, 200, { ok: true, killed });
   }
 
   sendJson(res, 404, { error: 'Not found' });
