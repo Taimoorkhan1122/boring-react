@@ -173,24 +173,12 @@ export function buildPrompt(testCase, { baseline = false } = {}) {
   if (baseline) {
     // Baseline variant: identical user task, no skill activation. This is the
     // control arm for the with-skill vs without-skill scoreboard.
-    return [
-      'Solve the user request as a production engineer.',
-      'Respond directly with your engineering recommendation, analysis, and complete code solution.',
-      'Do not scaffold a new project, run npm install, execute background build tools or compilers, or create boilerplate build/config files from scratch.',
-      '',
-      'USER TASK:',
-      testCase.prompt
-    ].join('\n');
+    return testCase.prompt;
   }
 
   return [
-    `Use the repository skill at skills/${testCase.skill}/SKILL.md for this task.`,
-    'Read the skill before responding and load only references that are relevant to the task.',
-    'Solve the user request as a production engineer. Do not recite or summarize the skill unless needed to explain a decision.',
-    'Respond directly with your engineering recommendation, analysis, and complete code solution.',
-    'Do not scaffold a new project, run npm install, execute background build tools or compilers, or create boilerplate build/config files from scratch.',
+    `Use the skill at skills/${testCase.skill}/SKILL.md for this task.`,
     '',
-    'USER TASK:',
     testCase.prompt
   ].join('\n');
 }
@@ -214,12 +202,25 @@ function resolveModel(agent, explicitModel) {
 export function setupBaselineEnvironment(cwd, baseEnv = process.env) {
   const env = { ...baseEnv };
   const sandboxHome = fs.mkdtempSync(path.join(os.tmpdir(), 'boring-react-sandbox-'));
+  const opencodeConfigDir = path.join(sandboxHome, 'config', 'opencode');
   try {
-    fs.mkdirSync(path.join(sandboxHome, 'config'), { recursive: true });
+    fs.mkdirSync(opencodeConfigDir, { recursive: true });
     fs.mkdirSync(path.join(sandboxHome, 'data'), { recursive: true });
     fs.mkdirSync(path.join(sandboxHome, 'state'), { recursive: true });
     fs.mkdirSync(path.join(sandboxHome, 'cache'), { recursive: true });
     fs.mkdirSync(path.join(sandboxHome, 'home'), { recursive: true });
+
+    // OpenCode baseline permission configuration: deny bash execution in baseline
+    // so the agent focuses on pure reasoning/code output rather than project scaffolding
+    const opencodeConfig = {
+      permission: {
+        bash: 'deny'
+      }
+    };
+    fs.writeFileSync(
+      path.join(opencodeConfigDir, 'opencode.json'),
+      JSON.stringify(opencodeConfig, null, 2)
+    );
   } catch {}
 
   // XDG Base Directory Isolation: isolates OpenCode, CLI tools, and plugins from host ~/.config and ~/.local

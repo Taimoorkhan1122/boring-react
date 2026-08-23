@@ -32,9 +32,8 @@ test('baseline isolation: buildPrompt strips all skill names, paths, and rubric 
   assert.ok(!baselinePrompt.includes('refuses unnecessary state duplication'), 'Must not contain reason');
   assert.ok(!baselinePrompt.includes('Derives fullName directly'), 'Must not contain rubric');
 
-  // Must contain only the clean task
-  assert.ok(baselinePrompt.includes('Solve the user request as a production engineer.'));
-  assert.ok(baselinePrompt.includes(mockCase.prompt));
+  // Must contain exactly the pure task prompt with zero extraneous meta-directions
+  assert.equal(baselinePrompt, mockCase.prompt);
 });
 
 test('treatment prompt: buildPrompt activates specific skill', () => {
