@@ -169,7 +169,7 @@ function parseArgs(argv) {
   return result;
 }
 
-function buildPrompt(testCase, { baseline = false } = {}) {
+export function buildPrompt(testCase, { baseline = false } = {}) {
   if (baseline) {
     // Baseline variant: identical user task, no skill activation. This is the
     // control arm for the with-skill vs without-skill scoreboard.
@@ -202,16 +202,21 @@ function resolveModel(agent, explicitModel) {
   return model;
 }
 
-function resolveCommand(agent, override, prompt, options = {}) {
+export function resolveCommand(agent, override, prompt, options = {}) {
   if (override) {
     return { command: override, args: [], input: prompt };
   }
 
   const model = resolveModel(agent, options.model);
+  const isBaseline = Boolean(options.baseline);
 
   switch (agent) {
     case 'claude': {
-      const args = ['-p', prompt, '--output-format', 'text'];
+      const args = ['-p', prompt, '--output-format', 'text', '--no-session-persistence'];
+      if (isBaseline) {
+        // Safe mode strips CLAUDE.md, MCP servers, hooks, and external plugins
+        args.push('--safe-mode');
+      }
       if (model) {
         args.push('--model', model);
       }
@@ -229,6 +234,10 @@ function resolveCommand(agent, override, prompt, options = {}) {
 
     case 'opencode': {
       const args = ['run'];
+      if (isBaseline) {
+        // Pure mode runs without external plugins or customizations
+        args.push('--pure');
+      }
       if (model) {
         args.push('--model', model);
       }
@@ -239,6 +248,10 @@ function resolveCommand(agent, override, prompt, options = {}) {
     case 'antigravity':
     case 'agy': {
       const args = ['--print', prompt, '--output-format', 'text', '--dangerously-skip-permissions'];
+      if (isBaseline) {
+        // Disable slash commands and skill expansion in baseline
+        args.push('--disable-slash-commands');
+      }
       if (model) {
         args.push('--model', model);
       }
@@ -276,7 +289,7 @@ function displayCommand(agent, command) {
 // A baseline run must not see this repository: agent clients auto-load
 // CLAUDE.md/AGENTS.md and can read skills/ from the working directory, which
 // silently reintroduces the very guidance the control arm is meant to remove.
-function resolveCwd(args) {
+export function resolveCwd(args) {
   if (args.cwd) return path.resolve(args.cwd);
   if (!args.baseline) return repoRoot;
 
@@ -386,11 +399,20 @@ async function runCase(testCase, args, gitMeta = getGitMeta()) {
   const startedAt = new Date().toISOString();
   const startedMs = Date.now();
 
+  const env = { ...process.env };
+  if (args.baseline) {
+    delete env.CLAUDE_CONFIG_DIR;
+    delete env.CODEX_CONFIG_DIR;
+    delete env.GEMINI_CONFIG_DIR;
+    delete env.ANTIGRAVITY_CONFIG_DIR;
+    env.CLAUDE_CODE_SAFE_MODE = '1';
+  }
+
   const result = await executeProcess(command.command, command.args, {
     cwd,
     input: command.input ?? undefined,
     timeoutMs: args.timeoutMs,
-    env: process.env
+    env
   });
 
   const executionFailed = Boolean(result.error) || result.status !== 0;
