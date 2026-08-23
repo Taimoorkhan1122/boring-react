@@ -70,11 +70,16 @@ test('baseline isolation: resolveCommand enables safe mode and disables extensio
   assert.ok(!claudeSkill.args.includes('--safe-mode'));
 
   // OpenCode: pure mode disables external plugins and customizations
-  const opencodeBase = resolveCommand('opencode', null, prompt, { baseline: true });
+  const opencodeBase = resolveCommand('opencode', null, prompt, { baseline: true, cwd: '/tmp/sandbox' });
   assert.ok(opencodeBase.args.includes('--pure'));
+  // --dir pins OpenCode's project root to the sandbox, preventing filesystem traversal
+  assert.ok(opencodeBase.args.includes('--dir'), 'OpenCode baseline must include --dir flag');
+  const dirIdx = opencodeBase.args.indexOf('--dir');
+  assert.equal(opencodeBase.args[dirIdx + 1], '/tmp/sandbox', 'OpenCode --dir must point to sandbox cwd');
 
   const opencodeSkill = resolveCommand('opencode', null, prompt, { baseline: false });
   assert.ok(!opencodeSkill.args.includes('--pure'));
+  assert.ok(!opencodeSkill.args.includes('--dir'), 'Skill variant must not restrict --dir');
 
   // Antigravity (AGY): disables slash commands and skill expansion
   const agyBase = resolveCommand('agy', null, prompt, { baseline: true });
@@ -104,6 +109,14 @@ test('baseline isolation: setupBaselineEnvironment creates XDG sandbox and strip
   assert.equal(isolated.XDG_CACHE_HOME, path.join(tmpDir, '.sandbox', 'cache'));
   assert.ok(fs.existsSync(isolated.XDG_CONFIG_HOME));
   assert.ok(fs.existsSync(isolated.XDG_DATA_HOME));
+
+  // Must sandbox HOME to prevent agent traversal to ~/.opencode, ~/.claude, etc.
+  assert.equal(isolated.HOME, path.join(tmpDir, '.sandbox', 'home'));
+  assert.ok(fs.existsSync(isolated.HOME), 'Sandbox HOME directory must exist');
+
+  // Must set PWD to sandbox cwd and strip OLDPWD
+  assert.equal(isolated.PWD, tmpDir, 'PWD must be set to sandbox cwd');
+  assert.equal(isolated.OLDPWD, undefined, 'OLDPWD must be stripped');
 
   // Must strip all host customization roots
   assert.equal(isolated.CLAUDE_CONFIG_DIR, undefined);

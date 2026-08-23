@@ -210,6 +210,7 @@ export function setupBaselineEnvironment(cwd, baseEnv = process.env) {
     fs.mkdirSync(path.join(sandboxHome, 'data'), { recursive: true });
     fs.mkdirSync(path.join(sandboxHome, 'state'), { recursive: true });
     fs.mkdirSync(path.join(sandboxHome, 'cache'), { recursive: true });
+    fs.mkdirSync(path.join(sandboxHome, 'home'), { recursive: true });
   } catch {}
 
   // XDG Base Directory Isolation: isolates OpenCode, CLI tools, and plugins from host ~/.config and ~/.local
@@ -218,12 +219,21 @@ export function setupBaselineEnvironment(cwd, baseEnv = process.env) {
   env.XDG_STATE_HOME = path.join(sandboxHome, 'state');
   env.XDG_CACHE_HOME = path.join(sandboxHome, 'cache');
 
+  // HOME isolation: prevents agents from discovering ~/.opencode, ~/.claude, ~/.config/opencode, etc.
+  // Some agents traverse HOME to find project configs and session history.
+  env.HOME = path.join(sandboxHome, 'home');
+
   // Strip host agent customization roots
   delete env.CLAUDE_CONFIG_DIR;
   delete env.CODEX_CONFIG_DIR;
   delete env.GEMINI_CONFIG_DIR;
   delete env.ANTIGRAVITY_CONFIG_DIR;
   delete env.OPENCODE_CONFIG_DIR;
+
+  // Prevent leaking the host repo path through environment variables.
+  // Agents like OpenCode use PWD or OLDPWD to discover parent directories.
+  env.PWD = cwd;
+  delete env.OLDPWD;
 
   // Safe mode flags for agent engines
   env.CLAUDE_CODE_SAFE_MODE = '1';
@@ -238,6 +248,7 @@ export function resolveCommand(agent, override, prompt, options = {}) {
 
   const model = resolveModel(agent, options.model);
   const isBaseline = Boolean(options.baseline);
+  const cwd = options.cwd || null;
 
   switch (agent) {
     case 'claude': {
@@ -267,6 +278,12 @@ export function resolveCommand(agent, override, prompt, options = {}) {
       if (isBaseline) {
         // Pure mode runs without external plugins or customizations
         args.push('--pure');
+      }
+      // --dir pins OpenCode's project root to the sandbox directory.
+      // Without this, OpenCode traverses the filesystem to discover the nearest git repo
+      // or .opencode/ directory, which leaks the host repo's skills, AGENTS.md, and eval cases.
+      if (cwd) {
+        args.push('--dir', cwd);
       }
       if (model) {
         args.push('--model', model);
@@ -424,8 +441,8 @@ async function runCase(testCase, args, gitMeta = getGitMeta()) {
   }
 
   const { evalFingerprint, caseHash, skillHash } = computeEvalFingerprint(testCase, { baseline: args.baseline });
-  const command = resolveCommand(args.agent, args.command, prompt, args);
   const cwd = resolveCwd(args);
+  const command = resolveCommand(args.agent, args.command, prompt, { ...args, cwd });
   const startedAt = new Date().toISOString();
   const startedMs = Date.now();
 
